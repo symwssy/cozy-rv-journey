@@ -52,10 +52,10 @@ const CAM_POSTURES={
 }
 // Preserve the physical width of the bench as the viewport narrows. Keep
 // both hands and the faucet in reach without rotating the room or the rig.
-function frameBench(){
+function frameBench(multipleGuests=document.querySelectorAll('.stall-ticket').length>1){
  const k=THREE.MathUtils.clamp((1.32-innerWidth/innerHeight)/.9,0,1)
  CAM_POSTURES.stallLook=shot(-.19-.78*k,1.57,.015,1.75,1.02,.015,58+23*k)
- CAM_POSTURES.stallWork=shot(-.025-.63*k,1.60+.08*k,.015,.84,1.124,.015,56+28*k)
+ CAM_POSTURES.stallWork=shot(-.025-.63*k,1.60+.08*k,.015,.84,multipleGuests?1.166:1.124,.015,56+28*k)
  CAM_POSTURES.galleyWork=shot(-.32+.66*k,1.59+.11*k,-1.17,-1.1,1.048,-1.17,55+29*k)
 }
 frameBench()
@@ -126,6 +126,7 @@ function canRest(){
 }
 
 function setCameraPosture(mode, silent = false) {
+  if(mode==='stallWork')frameBench()
 
   if(mode==='sleep'&&!canRest())return false
   if(state.manual&&mode!=='drive'&&state.scene==='rv'&&trip.intro)mode='drive'

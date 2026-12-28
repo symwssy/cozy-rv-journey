@@ -2,13 +2,67 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {instrument,progressAt,elapsedAt,level,fraction,judge,quality,steps} from './game/src/brewRules.js'
-import {recipeFor,salePrice,putDrink,peekDrink,drinkCount} from './game/src/recipes.js'
+import {recipeFor,salePrice,putDrink,peekDrink,takeDrink,drinkCount} from './game/src/recipes.js'
 import {restore} from './game/src/progress.js'
 import {capacity,ticket,quote,sell,dialogue} from './game/src/stallLedger.js'
+import {prepareBrew} from './game/src/brewSession.js'
 
 const coffee='手冲咖啡',tea='花茶',juice='果汁',latte='牧场鲜奶拿铁'
 const meter=(action,name,relaxed=false)=>instrument(action,name,{mods:[]},{chapter:0,relaxed})
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' differs from '+b)
+
+test('latte upgrades map old tamp and pour saves by action, without an extra cup',()=>{
+ for(const level of [2,3]){
+  const d=restore({upgrades:{coffee:level}})
+  assert.equal(salePrice(d,latte,'S'),level===2?63:78)
+  assert.equal(salePrice(d,latte,'A'),level===2?47:58)
+  const actions=recipeFor(d,latte).steps
+  assert.equal(actions.length,level+4)
+  assert.equal(actions.at(-1),'art')
+  for(const [old,next] of [[2,level===2?'extract':'tamp'],[7,'art']]){
+   d.brew={active:latte,stages:{[latte]:{step:old,progress:.2,marks:[]}}}
+   const s=prepareBrew(d).stages[latte]
+   assert.equal(actions[s.step],next)
+   assert.equal(s.progress,next==='tamp'?.2:0)
+   assert.deepEqual(prepareBrew(d).stages[latte],s)
+   assert.equal(drinkCount(d,latte),0)
+  }
+ }
+})
+
+test('pasture milk meters, perfect tamp, relaxed extraction, and hard limits',()=>{
+ for(const [id,lo,hi] of [['tamp',8,21],['milk',30,72],['steam',48,73],['art',55,106]]){
+  const m=meter(id,latte)
+  assert.deepEqual([lo-1,lo,...m.sweet,hi,hi+1].map(v=>judge(m,v).grade),['more','B','S','S','B','X'])
+  assert.ok(meter(id,latte,true).seconds>m.seconds)
+ }
+ for(const relaxed of [false,true]){
+  const d={chapter:0,upgrades:{coffee:3},relaxed}
+  const boosted=instrument('extract',latte,{tampPerfect:true},d)
+  assert.deepEqual(boosted.sweet,relaxed?[18,36]:[22,31])
+  assert.equal(judge(boosted,relaxed?11:14).grade,'X')
+  assert.equal(judge(boosted,37).grade,'X')
+  d.upgrades.coffee=2
+  assert.deepEqual(instrument('extract',latte,{tampPerfect:true},d).sweet,relaxed?[20,34]:[24,29])
+ }
+})
+
+test('the flower tip follows the actual cup, and only gift-bearing sales count for doubles',()=>{
+ const d=restore({sales:1,stars:[2,0,0,0,0],recipes:[latte],upgrades:{coffee:3,bar:3}})
+ for(const [role,grade,artTip,quantity] of [['shepherd','S',2,1],['postman','B',0,0],['shopkeeper','S',2,1],['elder','S',0,2]]){
+  const person=ticket(d,[])
+  assert.equal(person.role,role)
+  putDrink(d,latte,{grade,pattern:'flower'})
+  putDrink(d,latte,{grade,pattern:'heart'})
+  assert.equal(quote(d,person,latte).artTip,0)
+  takeDrink(d,latte)
+  sell(d,person,latte)
+  assert.equal(person.bill.artTip,artTip)
+  assert.equal(person.bill.quantity,quantity)
+  assert.equal(dialogue(person,3).includes('格桑花'),artTip>0)
+ }
+ assert.equal(d.gifts.length,4)
+})
 
 test('pasture orders put preparation after heating and leave later recipes untouched',()=>{
  const d=restore()

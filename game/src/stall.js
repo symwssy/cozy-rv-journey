@@ -31,6 +31,7 @@ function receipt(node,bill){
  const row=add(node,'div','stall-receipt')
  add(row,'strong','',payout(bill))
  add(row,'span','',breakdown(bill))
+ if(bill.artTip)add(row,'span','stall-present','含牧场花纹小费 +'+bill.artTip)
  if(bill.gift)add(row,'span','stall-present',bill.gift+' × '+bill.quantity)
  if(bill.reason&&bill.grade!=='S')add(node,'div','stall-advice','下次试试　'+bill.reason)
 }
@@ -422,7 +423,7 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
      focus(person)
      audio.playSfx('chime')
     }else tickets()
-   }else if(person.phase==='handing'&&handOver(shop,person)){
+   }else if(person.phase==='handing'&&handOver(shop,person,level)){
     person.phase='served';person.elapsed=0
     tickets()
     orders()

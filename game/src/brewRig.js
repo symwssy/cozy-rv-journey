@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { group,mesh,disk,egg,pottery,cord,block,pool,batch,paint,ink,patch,bronze,coal,paper,hide,PI,seeded } from './studio.js'
-import {recipeFor} from './recipes.js'
+import {recipeFor,pastureLatte} from './recipes.js'
+import {latteArt} from './latteArt.js'
 import {portions} from './brewRules.js'
 const clamp=x=>Math.max(0,Math.min(1,x))
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -225,13 +226,15 @@ function kettle(p){
   g.font='bold 44px Georgia';g.rotate(-1.525);g.textAlign='center'
   g.fillStyle=walnut;g.fillText('°C',0,57)
  })})
- mesh(pot,new T.CircleGeometry(.023,36),dial,0,.068,.077)
- mesh(pot,new T.TorusGeometry(.023,.002,6,36),bronze,0,.068,.077)
- const hand=group(pot,0,.068,.079)
+ const regulator=group(pot)
+ rim(regulator,bronze,0,.037,0,.076,.004)
+ mesh(regulator,new T.CircleGeometry(.023,36),dial,0,.068,.077)
+ mesh(regulator,new T.TorusGeometry(.023,.002,6,36),bronze,0,.068,.077)
+ const hand=group(regulator,0,.068,.079)
  block(hand,rose,0,.008,0,.004,.023,.003)
  const water=disk(pot,'#89c3d1',0,.104,0,.036,.002)
  const grains=steam(pot)
- return {pot,spout,lid,ring,hand,water,grains}
+ return {pot,spout,lid,ring,regulator,hand,water,grains}
 }
 function mill(p){
  const box=group(p,-.22,.001,-.115,'brewGrinder')
@@ -308,9 +311,18 @@ function espressoSet(p){
  mesh(body,new T.TorusGeometry(.031,.002,8,36),bronze,0,.278,.122)
  for(let i=-4;i<=4;i++)block(body,bronze,i*.021,.328,.046,.01,.004,.102,.001)
  batch(body)
+ const boiler=group(machine)
+ disk(boiler,jade,0,.024,0,.068,.047)
+ disk(boiler,bronze,0,.141,0,.058,.199)
+ for(const y of [.052,.209,.242])rim(boiler,walnut,0,y,0,.06,.005)
+ egg(boiler,bronze,0,.238,0,.06,.026,.06)
+ egg(boiler,walnut,0,.271,0,.016,.014,.016)
+ cord(boiler,bronze,.011,[[0,.218,.024],[0,.237,.08],[.012,.22,.14],[.012,.195,.14]])
+ cord(boiler,bronze,.009,[[.04,.21,.027],[.081,.225,.056],[.089,.2,.104]])
+ batch(boiler)
  const needle=group(machine,0,.278,.123)
  block(needle,rose,0,.011,0,.003,.025,.002)
- disk(machine,coal,.012,.219,.134,.036,.026)
+ const socket=disk(machine,coal,.012,.219,.134,.036,.026)
  const head=group(machine,.012,.201,.139)
  disk(head,bronze,0,0,0,.037,.022)
  for(const x of [-.014,.014])disk(head,bronze,x,-.015,0,.005,.017)
@@ -318,9 +330,9 @@ function espressoSet(p){
  const wand=group(machine,.089,.2,.104)
  cord(wand,bronze,.007,[[0,0,0],[.018,-.043,.018],[.039,-.053,.059],[.042,-.121,.064]])
  disk(wand,coal,.042,-.106,.064,.009,.025)
- const pitcher=group(p,.161,0,-.031,'brewCarafe')
+ const pitcher=group(p,.161,0,-.031,'brewPitcher')
  pottery(pitcher,'#829c95',0,0,0,[[0,0],[.049,0],[.055,.004],[.048,.119],[.049,.123],[.046,.123],[.045,.118],[.052,.01],[0,.01]])
- cord(pitcher,bronze,.006,[[.049,.099,0],[.078,.094,0],[.07,.042,0],[.05,.034,0]])
+ const pitcherHandle=cord(pitcher,bronze,.006,[[.049,.099,0],[.078,.094,0],[.07,.042,0],[.05,.034,0]])
  const froth=disk(pitcher,milk,0,.087,0,.046,.003)
  const puff=steam(pitcher)
  const tamper=group(p,.023,.154,.018,'brewEspresso')
@@ -334,13 +346,8 @@ function espressoSet(p){
  const scaleMeter=mesh(scale,new T.PlaneGeometry(.076,.025),ink('#ffffff',{map:dialReadout}),0,.002,.084)
  scaleMeter.rotation.x=-.51
  let readout
- const foamHeart=group(p,.216,.11,.078)
- for(const sign of [-1,1]){
-  const lobe=egg(foamHeart,milk,sign*.009,0,0,.013,.001,.023)
-  lobe.rotation.y=-sign*.61
- }
  const bubbles=repeat(18,()=>egg(pitcher,milk,0,0,0,.005,.002,.005))
- return {machine,needle,head,wand,pitcher,froth,puff,tamper,scale,foamHeart,bubbles,
+ return {machine,body,boiler,socket,needle,head,wand,pitcher,pitcherHandle,froth,puff,tamper,scale,bubbles,
   read(text){
    if(text===readout)return
    readout=text
@@ -381,7 +388,7 @@ function cleaningTools(top){
 
 // The ring sits around the active utensil and follows it through moving poses.
 function warmRing(top,targets){
- const radii={brewCup:.072,brewKettle:.09,brewCarafe:.091,brewGrinder:.1,brewEspresso:.123,
+ const radii={brewCup:.072,brewKettle:.09,brewCarafe:.091,brewPitcher:.064,brewGrinder:.1,brewEspresso:.123,
   brewRag:.084,brewBoard:.081,brewSink:.119}
  const halo=group(top)
  const mat=new T.MeshBasicMaterial({color:'#fff1ac',transparent:true,opacity:.87,depthWrite:false,toneMapped:false})
@@ -412,6 +419,24 @@ export function workbench(anchor,data){
  const miller=mill(top),pot=kettle(top),jug=jar(top),gear=espressoSet(top)
  const {slices,apples,knife,soda,grounds,citrusMat,basket,funnel,dome,crema,aroma}=carafeTools(top)
  const mug=group(top,.216,0,.078,'brewCup')
+ const drawFoam=latteArt(mug)
+ const marks=group(mug)
+ for(let i=0;i<5;i++)block(marks,bronze,-.024,.048+i*.012,.051,i%2?.009:.015,.002,.002).rotation.y=-.43
+ batch(marks)
+ const heater=group(top,-.199,0,.103,'brewKettle')
+ disk(heater,bronze,0,.01,0,.093,.018)
+ block(heater,jade,0,.018,.081,.107,.035,.032,.008)
+ for(const x of [-.032,.032])disk(heater,bronze,x,.018,.098,.012,.012).rotation.x=PI/2
+ batch(heater)
+ const pressFrame=group(top,.023,0,-.111,'brewCarafe')
+ disk(pressFrame,jade,0,.19,0,.015,.38)
+ disk(pressFrame,bronze,0,.01,0,.047,.018)
+ const lever=group(pressFrame,0,.363,0)
+ block(lever,bronze,0,0,.127,.026,.021,.268,.009)
+ block(lever,walnut,0,0,.229,.038,.036,.105,.016)
+ const plunger=group(pressFrame,0,.35,.129)
+ disk(plunger,bronze,0,-.044,0,.009,.095)
+ disk(plunger,jade,0,-.095,0,.061,.017)
  const enamel=surfacePaint('#fff1cd')
  pottery(mug,enamel,0,0,0,[[0,0],[.044,0],[.052,.012],[.059,.108],[.058,.119],[.054,.119],[.051,.019],[0,.018]])
  rim(mug,bronze,0,.118,0,.056,.003)
@@ -453,6 +478,7 @@ export function workbench(anchor,data){
   brewKettle:group(pot.pot,0,.076,.029),
   brewCarafe:group(jug.pot,0,.104,.014),
   brewEspresso:group(gear.machine,0,.263,.1),
+  brewPitcher:group(gear.pitcher,0,.102,0),
   brewBoard:group(top),brewRag:group(rag,0,.016,0),
   brewSink:group(top,tap.x,.038,tap.z,'brewSink')
  }
@@ -478,7 +504,12 @@ export function workbench(anchor,data){
   const upgrades=data.upgrades||{}
   const espresso=recipe.steps.includes('extract'),fruity=recipe.steps.includes('slice')
   const filter=name==='手冲咖啡',coffee=filter||espresso,tea=recipe.kind==='tea'||recipe.kind==='cold',lemon=recipe.kind==='soda'
-  const kettleNeeded=recipe.steps.includes('water')&&(!fruity||q('strain')>=.94)
+  const direct=name===pastureLatte&&data.chapter===0&&!clean
+  const kettleNeeded=direct&&upgrades.coffee===2||recipe.steps.includes('water')&&(!fruity||q('strain')>=.94)
+  pot.regulator.visible=upgrades.coffee>=2||tea&&upgrades.tea>=2
+  heater.visible=tea&&upgrades.tea>=2&&!fruity
+  marks.visible=!!upgrades.scale
+  jug.pot.visible=!direct
   const hot=coffee||recipe.kind==='tea',apple=recipe.fruit==='红苹果'
   const boiling=q('heat'),serve=q('serve'),dose=q('filter')
   const bloom=q('bloom'),brew=q('brew'),steep=q('infuse')
@@ -489,7 +520,7 @@ export function workbench(anchor,data){
   const fill=recipe.kind==='latte'?.45*q('extract')+.55*q('art'):
     lemon?.22*q('press')+(espresso?.55:.78)*q('soda')+.23*q('layer'):
     fruity&&hot?.34*q('press')+.66*flow:hot?flow:q('press')
-  const done=clean?0:clamp((stage?.readings?.serve??(100*serve))/100)
+  const done=direct?fill:clean?0:clamp((stage?.readings?.serve??(100*serve))/100)
   const temperature=action==='heat'?22+Math.round((tea?76:79)*boiling):stage?.readings?.heat??(tea?85:92)
   const loading=q('load')+q('flowers')+q('roast')+q('cinnamon'),moved=bell(loading,.286,.708)
   const pourHeight=coffee?.349:.264
@@ -566,6 +597,10 @@ export function workbench(anchor,data){
   pot.pot.position.z-=.085*lean-spiral*Math.sin(brew*5*PI)
   pot.grains(time,-.019,.161,.007,boiling*(1-pour))
   const pressed=q('press'),slice=q('slice'),strain=q('strain'),iced=portions('ice',stage?.mods)*q('ice'),fizz=q('soda')
+  pressFrame.visible=fruity&&upgrades.tea>=2&&!clean&&strain<.05
+  const squeeze=bell((pressed*2)%1,.402,.737)
+  lever.rotation.x=-.56+.91*squeeze
+  plunger.position.y=.363-.129*Math.tan(lever.rotation.x)
   shadows[0].visible=coffee||lemon&&fizz<.1
   shadows[1].visible=hot||pressed<.594
   shadows[2].visible=serve<.066||serve>.956
@@ -600,7 +635,7 @@ export function workbench(anchor,data){
   nozzle.set(.068,.152,0).applyQuaternion(jug.pot.quaternion)
   jug.pot.position.set(.023+(.193-nozzle.x)*tilt,(.246-nozzle.y)*bell(serve,.115,.906),.018+.06*tilt)
   const pouredIce=ice.reduce((count,_,i)=>count+Number(iced>i&&done>.39+i*.092),0)
-  if(!clean)jug.liquid(tone,time,fill*(1-done),hot?1:0,iced-pouredIce,fizz,steep)
+  if(!clean&&!direct)jug.liquid(tone,time,fill*(1-done),hot?1:0,iced-pouredIce,fizz,steep)
   ice.forEach((cube,i)=>{
    cube.visible=i<pouredIce
    cube.position.set(.024*Math.cos(i*2.36),.035+.078*done,.023*Math.sin(i*2.36))
@@ -637,23 +672,28 @@ export function workbench(anchor,data){
    dark(nozzle,end.set(.216,(upgrades.scale?.025:0)+.021+.086*done,.078),.006*bell(interval(serve,.092,.966),.081,.922),tone)
   }
 
-  const {machine,needle,head,wand,pitcher,froth,puff,tamper,scale,foamHeart,bubbles}=gear
+  const {machine,needle,head,wand,pitcher,froth,puff,tamper,scale,bubbles}=gear
   const tamp=q('tamp'),extract=q('extract'),steamed=q('steam'),art=q('art')
   scale.visible=!!upgrades.scale
-  mug.position.y=scale.visible?.025:0
-  if(scale.visible)gear.read(Math.round(260*done)+' g')
-  machine.visible=upgrades.coffee>=2||espresso
-  machine.scale.x=upgrades.coffee>=3?1:.84
+  const transfer=direct?interval(q('grind'),.8,1)*(1-interval(steamed,.77,1)):0
+  mug.position.set(.216-.192*transfer,(scale.visible?.025:0)*(1-transfer)+.038*Math.sin(PI*transfer),.078-.06*transfer+.058*Math.sin(PI*transfer))
+  mug.rotation.y=PI*transfer
+  if(scale.visible)gear.read(Math.round(260*done*(1-transfer))+' g')
+  machine.visible=espresso||filter&&upgrades.coffee>=2
+  gear.boiler.visible=upgrades.coffee===2
+  gear.body.visible=gear.socket.visible=needle.visible=!gear.boiler.visible
   machine.position.z=espresso?-.138:-.176
-  head.visible=espresso
+  head.visible=espresso&&!gear.boiler.visible
   head.rotation.y=PI*(1-tamp)*.41
   needle.rotation.z=1.94-(action==='tamp'?tamp*3.12:4.05*bell(extract,.38,.83))
   tamper.visible=action==='tamp'
   tamper.position.y=.324-.156*tamp
-  pitcher.visible=recipe.kind==='latte'&&q('milk')>.001&&serve<.2
-  pitcher.position.set(.161-.069*bell(art),.235*bell(art),-.031+.078*bell(art))
-  pitcher.rotation.z=1.021*bell(art)
-  wand.visible=recipe.kind==='latte'&&art<.1
+  pitcher.visible=recipe.kind==='latte'&&(q('milk')>.001||action==='milk'||action==='extract')&&serve<.2
+  const lifting=bell(art,.235,.76)
+  gear.pitcherHandle.rotation.y=direct?-PI/2-lifting*PI/2:0
+  pitcher.position.set(.161-(direct?.079:.069)*lifting,.235*bell(art),-.031+(direct?.11:.078)*lifting)
+  pitcher.rotation.z=(direct?-1:1)*1.021*lifting
+  wand.visible=recipe.kind==='latte'&&art<.1||filter&&upgrades.coffee>=2
   wand.position.y=.2-.033*steamed-(stage?.deep ? .024 : 0)
   froth.position.y=.023+.037*q('milk')+.036*steamed
   froth.visible=art<.73
@@ -662,18 +702,21 @@ export function workbench(anchor,data){
    b.position.set(.032*Math.sin(i*2.4),froth.position.y+.002*Math.cos(time*5+i),.032*Math.cos(i*2.4))
   })
   puff(time,0,.121,0,steamed*(1-art))
-  foamHeart.visible=art>.67&&done>.7
-  foamHeart.position.y=drink.position.y+mug.position.y+.0023
+  const pattern=direct&&data.stars?.[0]>=2?stage?.pattern:'heart'
+  drawFoam(pattern,drink.position.y+.0025,direct?interval(art,.1,.78):art>.67&&done>.7?1:0)
   if(action==='extract'){
    for(const x of [-.014,.014]){
     const flow=x<0?fresh:dark
     flow(nozzle.set(.024+x,.18,.001),end.set(.024+x,.016+fill*.108,.001),.003*bell(extract,.13,.92),extract>.5?'#b77428':'#5d2410')
    }
+   if(stage?.prepU)fresh(nozzle.set(.143,.208,.03),end.set(.15,.03+.05*q('milk'),-.026),.0045*bell(q('milk')),'#fff1c7')
   }else if(action==='milk'){
    fresh(nozzle.set(.143,.208,.03),end.set(.15,.03+.05*q('milk'),-.026),.0045*bell(q('milk')),'#fff1c7')
   }else if(action==='art'){
-   nozzle.set(-.044,.121,0).applyQuaternion(pitcher.quaternion).add(pitcher.position)
-   fresh(nozzle,end.set(.024+.022*Math.sin(art*16),.094,.018),.004*bell(art,.31,.72),milk)
+   nozzle.set(direct?.044:-.044,.121,0).applyQuaternion(pitcher.quaternion).add(pitcher.position)
+   if(direct)end.set(mug.position.x+.015*Math.sin(art*19),mug.position.y+drink.position.y,mug.position.z+.033*(art-.5))
+   else end.set(.024+.022*Math.sin(art*16),.094,.018)
+   fresh(nozzle,end,.004*bell(art,.31,.72),milk)
   }else if(action==='layer'){
    dark(nozzle.set(.022,.188,.011),end.set(.022,.016+fill*.108,.011),.0029*bell(q('layer')),'#541f09')
   }

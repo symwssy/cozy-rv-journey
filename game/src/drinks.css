@@ -56,6 +56,12 @@ body.brewing:not(.zen-mode) #bench-zen{top:calc(max(14px,env(safe-area-inset-top
 .brew-labels,.brew-buttons,.brew-aside,.brew-options,.brew-recipes,.brew-pick{display:flex;align-items:center;gap:8px}
 .brew-labels{justify-content:space-between;align-items:baseline;margin-bottom:9px}
 .brew-options:empty,.brew-aside:empty{display:none}
+.brew-work .brew-pattern{padding:7px 10px;font-size:13px}
+.brew-work .brew-pattern[aria-pressed=true]{background:#f3d69e;color:#653817;border-color:#b77b37}
+@media(max-width:550px){
+ .brew-work .brew-pattern{padding:5px;font-size:12px}
+ .brew-work .brew-buttons:has(.brew-pattern) .brew-advance{min-width:86px;padding:6px}
+}
 .brew-options{flex-wrap:wrap;max-width:150px}
 .brew-options select{padding:5px;min-height:34px;max-width:125px}
 .brew-meter{font:bold 21px/1.2 Georgia,serif;color:#844c23;white-space:nowrap}
@@ -116,4 +122,14 @@ body.brewing:not(.zen-mode) #bench-zen{top:calc(max(14px,env(safe-area-inset-top
  .brew-detail,.brew-kicker{font-size:11px}
  .brew-top{top:6px}
  .brew-buttons{gap:3px}
+}
+@media (max-width:720px){
+ body.selling.brewing:has(.stall-ticket:nth-child(2)) .brew-top{
+  top:max(72px,calc(env(safe-area-inset-top) + 64px));right:8px;gap:3px;max-width:none
+ }
+ body.selling.brewing:has(.stall-ticket:nth-child(2)) .brew-top button{padding-inline:7px;font-size:12px}
+ body.selling.brewing:has(.stall-ticket:nth-child(2)) #bench-zen{
+  top:max(72px,calc(env(safe-area-inset-top) + 64px));left:9px;right:auto
+ }
+ body.selling.brewing .stall-tickets:has(.stall-ticket:nth-child(2)){max-width:calc(100vw - 24px)}
 }

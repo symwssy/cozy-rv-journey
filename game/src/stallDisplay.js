@@ -2,6 +2,7 @@ import * as T from 'three'
 import {PI,group,mesh,ink,paint,seeded,block,egg,disk,pottery,patch,cord,pool,sheet,batch,bronze,paper,hide} from './studio.js'
 import {book,hot} from './recipes.js'
 import {createPerson} from './life/index.js'
+import {latteArt} from './latteArt.js'
 
 const counterY=.933
 const green='#286951',honey='#edaa3f',rust='#b05330'
@@ -250,6 +251,9 @@ function serving(parent){
   }
   return batch(g)
  })
+ const latte=group(cup)
+ disk(latte,'#be8050',0,.142,0,.052,.002)
+ const drawFoam=latteArt(latte)
  const parcel=group(root,1.796,counterY+.013,.159)
  block(parcel,'#de9048',0,.057,0,.159,.114,.192,.011)
  block(parcel,'#ffdc88',0,.108,0,.165,.029,.2,.006)
@@ -279,6 +283,8 @@ function serving(parent){
    const apple=name==='果汁'&&(details?.fruit==='红苹果'||details?.title==='鲜榨苹果汁')
    const choice=apple?4:hot(name)?(book[name].kind==='tea'?1:0):(book[name]?.kind==='soda'?3:2)
    options.forEach((o,i)=>o.visible=i===choice)
+   latte.visible=!!details?.pattern
+   drawFoam(details?.pattern,.145)
   }
  }
 }
@@ -386,7 +392,9 @@ export function moveVisitor(person,dt,t,level){
  for(let i=0;i<4;i++)y+=.158*smooth((2.45-.32*i-Math.abs(point))/.237)
  model.update(dt,t,striding?'walk':phase==='ready'||phase==='served'?'talk':'idle')
  const figure=o.getObjectByName('figure')
- const sit=level>=3?smooth((approach-.925)/.075):0
+ const sit=level<3?0:person.ch!==0?smooth((approach-.925)/.075):
+  phase==='handing'?smooth((elapsed-.31)/.52):phase==='served'?1:
+  phase==='leaving'&&person.drink?1-smooth(elapsed/.32):0
  if(sit>0){
   // Rest the hips on the stool, preserving the guest's original proportions.
   y-=sit*(.699*figure.scale.y-.612)
@@ -405,9 +413,11 @@ export function moveVisitor(person,dt,t,level){
  return k===1
 }
 
-export function handOver(shop,guest){
+export function handOver(shop,guest,level){
  const {cup,parcel}=shop.service
- const {elapsed:t,model,z}=guest
+ const {elapsed,model,z}=guest
+ // At the upgraded pasture bar, let the guest settle and savour the first sip.
+ const t=level>=3&&guest.ch===0?elapsed-.76*smooth((elapsed-1.04)/1.18):elapsed
  guest.bones=['arm-1','fore-1','arm1','fore1'].map(key=>model.root.getObjectByName(key))
    .filter(Boolean).map(bone=>[bone,bone.quaternion.clone()])
  const p=smooth(t/.53),lift=smooth((t-.56)/.48),lower=smooth((t-1.4)/.45)

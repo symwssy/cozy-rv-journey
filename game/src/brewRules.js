@@ -1,4 +1,4 @@
-import {book} from './recipes.js'
+import {book,pastureLatte} from './recipes.js'
 
 // All readings use the units printed on the instrument, including the red limits.
 // Keep the judgement independent of FPS, DOM and animations.
@@ -27,6 +27,11 @@ const pastureMeters={
  brew:{...measurements.brew,limits:[150,290],relaxed:[195,265],spill:'分享壶溢出来了'},
  press:{...measurements.press,limits:[75,152],relaxed:[98,148],spill:'果汁溢出来了'},
  serve:{...measurements.serve,spill:'饮品洒在台面上了'},
+ tamp:{...measurements.tamp,limits:[8,21],spill:'咖啡粉压得太实了'},
+ extract:{...measurements.extract,spill:'萃取太久，咖啡发苦了'},
+ milk:{...measurements.milk,limits:[30,72],spill:'牛奶溢出奶缸了'},
+ steam:{...measurements.steam,limits:[48,73],spill:'奶泡过热了'},
+ art:{...measurements.art,limits:[55,106],relaxed:[72,103],spill:'奶泡溢出杯口了'},
  infuse:scale('秒',0,12,[6,8],[4,10],[5,9],[3,11.5],12,'花茶焖煮')
 }
 function pastureMeter(action,name,relaxed){
@@ -36,13 +41,15 @@ function pastureMeter(action,name,relaxed){
  }
  const m=pastureMeters[action]
  if(!m)return
+ if(action==='extract')return {...m,seconds:relaxed?m.seconds/.75:m.seconds,limits:[relaxed?12:15,36]}
+ if(relaxed&&(action==='steam'||action==='art'))return {...m,seconds:m.seconds/.7}
  if(action==='infuse')return {...m,linear:true,seconds:relaxed?12/.7:12,limits:relaxed?[3,Infinity]:m.limits,spill:'焖得太久，花茶发苦了'}
  if(action==='serve'&&relaxed)return {...m,seconds:m.seconds/.6,taper:96}
  return {...m,seconds:relaxed?m.seconds/.8:m.seconds}
 }
 export function instrument(action,name,s={},data={}){
  const relaxed=!!data.relaxed
- const pasture=(data.chapter??0)===0&&['手冲咖啡','花茶','果汁'].includes(name)
+ const pasture=(data.chapter??0)===0&&['手冲咖啡','花茶','果汁',pastureLatte].includes(name)
  let m=action==='heat'?(book[name].kind==='tea'?teaHeat:coffeeHeat):measurements[action]
  if(pasture)m=pastureMeter(action,name,relaxed)
  if(!m)return
@@ -53,8 +60,10 @@ export function instrument(action,name,s={},data={}){
  if(!pasture&&relaxed)seconds/=action==='heat'?.65:action==='serve'?.6:action==='soda'?.5:.85
  if(action==='press'&&data.upgrades?.tea>=2)seconds=pasture?seconds/1.22:seconds*.78
  if(data.upgrades?.scale&&['load','serve','brew','milk'].includes(action))seconds*=1.2
- const sweet=relaxed?m.relaxed:m.sweet
- return {...m,sweet,seconds,resumable:pasture}
+ let sweet=relaxed?m.relaxed:m.sweet
+ const boosted=pasture&&action==='extract'&&data.upgrades?.coffee>=3&&s.tampPerfect
+ if(boosted)sweet=[sweet[0]-2,sweet[1]+2]
+ return {...m,sweet,seconds,resumable:pasture&&action!=='extract',boosted:!!boosted}
 }
 export const level=(m,p)=>m.linear?Math.floor(p*m.max*10+1e-8)/10:m.min+Math.round(p*(m.max-m.min))
 export const fraction=(m,v)=>(v-m.min)/(m.max-m.min)
@@ -85,6 +94,7 @@ export function judge(m,v){
   return {grade:'more',reason:m.label+'还差一点，'+resume+'。'}
  }
  if(v<lo||v>hi){
+  if(v<lo&&m.label==='浓缩萃取')return {grade:'X',reason:'萃取过短，咖啡偏酸（'+v+'秒）'}
   const why=v<lo?'不足':m.unit==='°C'?'过热':m.unit==='秒'?'过萃':'溢出'
   return {grade:'X',reason:(m.spill||m.label+why)+'（'+v+m.unit+'）'}
  }

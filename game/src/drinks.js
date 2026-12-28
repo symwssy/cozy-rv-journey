@@ -1,6 +1,6 @@
 import {group,PI,V} from './studio.js'
 import {workbench} from './brewRig.js'
-import {book,recipeFor,hot,learned,needsEquipment,drinkCount,putDrink,salePrice} from './recipes.js'
+import {book,recipeFor,hot,learned,needsEquipment,drinkCount,putDrink,salePrice,pastureLatte} from './recipes.js'
 import {steps,instrument,judge,grades,level,progressAt,elapsedAt,quality,fraction,portions} from './brewRules.js'
 import {clamp,ease,prepareBrew,freshStage,prepFor,toolFor,washing} from './brewSession.js'
 import './drinks.css'
@@ -287,6 +287,16 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   const info=steps[id]
   title.textContent=info[0]
   detail.textContent=message||info[1]
+  if(m?.boosted&&!message)detail.textContent='压粉正好，理想萃取时间前后各放宽 2 秒'
+  if(id==='art'&&choice===pastureLatte&&data.chapter===0&&data.stars?.[0]>=2){
+   for(const [key,label] of [['heart','♡ 心形'],['flower','✿ 牧场花纹']]){
+    const chip=button(aside,'brew-pattern',label,()=>{
+     s.pattern=key;refresh();save()
+    })
+    chip.setAttribute('aria-pressed',String((s.pattern||'heart')===key))
+    chip.disabled=!!actionTimer
+   }
+  }
   const count=portions(id,s.mods)
   b.textContent=info[0]
   if(count!==null){
@@ -389,6 +399,7 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
  }
  function finishCup(s){
   const cup={...quality(s.marks),mods:[...s.mods],readings:s.readings}
+  if(choice===pastureLatte&&data.chapter===0)cup.pattern=data.stars?.[0]>=2&&s.pattern==='flower'?'flower':'heart'
   if(s.fruit){
    const i=data.orchardFruits?.indexOf(s.fruit)??-1
    if(i>=0){cup.fruit=s.fruit;data.orchardFruits.splice(i,1)}
@@ -438,6 +449,7 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   }
   if(result.grade==='X')return fail(result.reason)
   s.readings[id]=v
+  if(id==='tamp')s.tampPerfect=result.grade==='S'
   s.marks.push(result)
   if(id==='soda'&&s.foam>=.85)s.marks.push({grade:s.foam>=.98?'B':'A',reason:'泡沫有些高'})
   if(id==='steam'&&!s.frothed&&!data.relaxed)s.marks.push({grade:'A',reason:'奶泡偏粗，下次试试先浅后深'})
@@ -453,6 +465,10 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
    s.prepU=clamp((t-prep)/.8)
    if(s.prepU>=1){
     prep=null;s.prepped=true
+    if(current()==='extract'&&choice===pastureLatte&&data.chapter===0){
+     s.readings.milk=50
+     s.marks.push({grade:'S',reason:''})
+    }
     delete s.prepU
     refresh();save()
    }
@@ -571,6 +587,7 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   }
   const other=parallel()
   if(actionTimer&&other&&(id===toolFor[other]||closeTo(toolFor[other])))return secondary()
+  if(current()==='steam'&&(id==='brewPitcher'||closeTo('brewPitcher')))return actionTimer?secondary():down(e.pointerId)
   if(id===tool()||closeTo(tool())||
     current()==='water'&&id==='brewKettle'||current()==='serve'&&id==='brewCarafe'||
     current()==='load'&&id==='brewGrinder'||current()==='brew'&&id==='brewCarafe'){

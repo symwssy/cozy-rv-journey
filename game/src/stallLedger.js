@@ -1,5 +1,5 @@
 import {regions} from './regions.js'
-import {book,recipeFor,availableDrinks,availableMods,hot,peekDrink,takeDrink,salePrice} from './recipes.js'
+import {book,recipeFor,availableDrinks,availableMods,hot,peekDrink,takeDrink,salePrice,pastureLatte} from './recipes.js'
 
 const gifts=['牧场奶糖','烘麦小饼','海盐太妃糖','玫瑰花酱','松子酥']
 const hostNotes=[
@@ -111,9 +111,11 @@ export function quote(d,person,name){
  const match=person.preference===name&&person.mods.every(tag=>cup.mods?.includes(tag))
  const grade=cup.grade||'A'
  const price=salePrice(d,name,grade,cup)
- const tip=match&&grade!=='B'?2+person.mods.length+(grade==='S'?2:0):0
+ const flower=d.chapter===0&&name===pastureLatte&&cup.pattern==='flower'
+ const artTip=flower&&['shepherd','shopkeeper'].includes(person.role)?2:0
+ const tip=artTip+(match&&grade!=='B'?2+person.mods.length+(grade==='S'?2:0):0)
  const gift=grade==='S'||match&&(d.chapter!==0||grade!=='B')?gifts[d.chapter]:null
- return {grade,price,tip,gift,total:price+tip,match,reason:cup.reason,title:recipeFor(d,name,cup).title}
+ return {grade,price,tip,artTip,pattern:cup.pattern,gift,total:price+tip,match,reason:cup.reason,title:recipeFor(d,name,cup).title}
 }
 
 export function sell(d,person,name){
@@ -125,7 +127,8 @@ export function sell(d,person,name){
  person.drink=name
  person.bill=bill
  person.beat=story
- const bonus=(d.upgrades?.bar>=3&&bill.gift&&(b.orders+1)%3===0)
+ if(ch===0&&bill.gift)b.pastureGifts=(b.pastureGifts||0)+1
+ const bonus=d.upgrades?.bar>=3&&bill.gift&&(ch===0?b.pastureGifts:b.orders+1)%3===0
  const gifts=bonus?2:bill.gift?1:0
  bill.quantity=gifts
  if(gifts)(d.gifts??=[]).push(...Array(gifts).fill(bill.gift))
@@ -159,7 +162,8 @@ export function dialogue(person,level){
   const drinkNote=hot(drink)?'热乎乎的，挺顺口嘛。':'这一口，真解渴。'
   return '递杯时，两滴落在了手背上。我差点又说出那句「连杯饮料都做不好」。\n'+name+'拿起杯子尝了一口。“'+drinkNote+'谁还没洒过两回？来，给你张纸。”'
  }
- const line1=bill.grade==='B'?'慢慢喝，味道就出来了。':bill.match?
+ const praise=person.role==='shepherd'?'四瓣格桑花！我织带子时，也爱在收尾处留这么一朵。':'这朵格桑花，跟我店门口那丛一模一样。都舍不得喝了。'
+ const line1=bill.artTip?praise:bill.grade==='B'?'慢慢喝，味道就出来了。':bill.match?
   (bill.grade==='S'?'这口味正合我意，连最后一口也舍不得。':'就是我想喝的味道。'):'换个口味尝尝也好。'
  const chat=level>=3||bill.grade==='S'||bill.match?person.story:'杯子我带回去，明天给你捎过来。'
  return '“'+line1+chat+'”'

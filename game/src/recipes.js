@@ -52,10 +52,14 @@ export function needsEquipment(d,k){
 export const availableDrinks=d=>drinkNames.filter(k=>learned(d,k)&&!needsEquipment(d,k))
 // A menu previews the next ingredient. A finished cup keeps its own ingredient
 // even after the last apple has been used or the basket has been refilled.
+export const pastureLatte='牧场鲜奶拿铁'
+const milkSteps=['load','grind','extract','milk','steam','art']
+const machineSteps=[...espresso,'milk','steam','art']
 export function recipeFor(d,name,cup){
  const recipe=book[name]
  if(!recipe||d.chapter!==0)return recipe
  if(name==='手冲咖啡')return {...recipe,mods:[],note:'现磨中细粉，闷蒸三秒后按住注水'}
+ if(name===pastureLatte)return {...recipe,mods:[],steps:d.upgrades?.coffee>=3?machineSteps:milkSteps}
  if(name==='花茶')return {...recipe,mods:[],steps:['water','heat','flowers','infuse','serve']}
  if(name==='果汁'){
   const apple=cup===undefined?d.orchardFruits?.includes('红苹果'):cup?.fruit==='红苹果'
