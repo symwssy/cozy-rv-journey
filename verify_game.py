@@ -121,7 +121,10 @@ def menus():
  click('#btn-stall');shot('20-stall')
  page.wait_for_selector('.stall-brew');shot('21-orders')
  press('Escape');click('.stall-confirm')
+ click('#more');click('[data-panel=mixer]')
+ assert page.locator('#feature-drawer').is_visible()
  click('[data-panel=craft]');shot('22-craft')
+ assert not page.locator('#feature-drawer').is_visible()
  assert page.locator('.brew-shelf').is_visible() and not page.locator('dialog[open]').count()
  press('Escape');click('[data-panel=journal]');shot('23-journal')
 if __name__=='__main__':

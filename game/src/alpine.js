@@ -542,7 +542,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    if(!d.cruise){s.weather='rain';s.manual=true;weather()}
    updateHome()
   },
-  panel(id){const fn={style:shop,map:route,packing:()=>atlas(),guest:care,journal:book,craft:()=>kitchen.open()}[id];if(fn){fn();return true}},
+  panel(id){const fn={style:shop,map:route,packing:()=>atlas(),guest:care,journal:book,craft:()=>use('craft')}[id];if(fn){fn();return true}},
   weather,stamp(){
    if(s.scene==='meadow'&&!d.ending&&player&&village.distance(5,player)<=2.16&&left().includes(5))collect(5,points[5][2])
   }}
