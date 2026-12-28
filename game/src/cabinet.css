@@ -1,0 +1,52 @@
+#trail:has(.rb-reader){width:min(1380px,96vw,182vh)}
+#trail .rb-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(228px,22vw,306px);gap:1em}
+#trail .rb-cabinet{
+  position:relative;display:flex;flex-direction:column;align-self:stretch;min-height:0;
+  border-radius:12px;padding:1em .92em .86em;gap:.72em;overflow:hidden;
+  background:linear-gradient(129deg,#fff7e2,#f2dfbf);border:3px double #b2824b;
+  color:#514635;box-shadow:0 6px 13px #39241246;contain:size
+}
+#trail .rb-cab-title{display:flex;align-items:center;justify-content:space-between}
+#trail .rb-cab-title b{font:700 1.22em var(--rb-serif);color:var(--rb-ink);letter-spacing:.1em}
+#trail .rb-cab-title span{font-size:.74em;letter-spacing:0}
+#trail .rb-cab-nav,#trail .rb-rack,#trail .rb-snapshots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.36em}
+#trail .rb-cabinet .rb-cab-nav button,#trail .rb-cabinet .rb-download button,#trail .rb-cabinet button.rb-play{
+  background:#dacab073;color:#705a41;font-size:.8em;border-radius:6px;
+  padding:.49em .22em;font-weight:600;border:1px solid #b891573d
+}
+#trail .rb-cabinet .rb-cab-nav button[aria-pressed=true],#trail .rb-cabinet .rb-cab-nav button:hover,
+#trail .rb-cabinet button.rb-play,#trail .rb-cabinet .rb-download button:hover{background:var(--rb-ink);color:#fff6db}
+#trail .rb-cab-body{flex:1;min-height:0;overflow:auto;scrollbar-color:#bf9567 transparent;scrollbar-width:thin;text-align:center}
+#trail .rb-cab-body .rb-rack{height:100%;gap:.55em;grid-template-rows:repeat(3,minmax(76px,1fr));padding:3px}
+#trail .rb-cab-body .fg-card{font-size:.81em;padding:.43em 0;letter-spacing:.03em;gap:0;min-height:0}
+#trail .rb-cab-body .fg-card svg{min-height:0;flex:1;width:100%}
+#trail .rb-cab-body .fg-card strong{font:italic 2em Georgia}
+#trail .rb-cab-body .fg-card.locked span{font-size:1.25em}
+#trail .rb-cab-body .fg-sketch{display:block}
+#trail .rb-cab-body .fg-sketch svg,#trail .rb-craft svg{width:56%;max-height:142px}
+#trail .rb-cab-body .fg-sketch p,#trail .rb-craft p{font:1.04em/1.64 var(--rb-serif)}
+#trail .rb-cab-body .rb-cab-note,#trail .rb-tape-status{margin:.65em 0;color:#7e633e;font-size:.79em}
+#trail .rb-cab-body button.rb-back{font-size:.8em;color:#954d30;display:block;margin-bottom:.6em}
+#trail .rb-cab-body button.rb-play{padding:.55em 1.4em}
+#trail .rb-cab-body .rb-unknown{font:italic 4em Georgia;color:#a48957;padding:10% 0}
+#trail .rb-download:not([hidden]){display:flex;gap:.5em}
+#trail .rb-download button{flex:1}
+#trail .rb-cab-body .rb-photo{min-width:0;transform:none;padding:.31em;max-height:9.5em}
+#trail .rb-cab-body .rb-caption{font-size:.72em}
+#trail .rb-cab-body .rb-frame{height:4.6em}
+#trail .rb-item i.rb-thumb{background:transparent;width:2.7em;height:2.7em}
+#trail .rb-thumb svg{width:100%;height:100%}
+@media(max-width:950px){
+ #trail .rb-layout{gap:.58em;grid-template-columns:minmax(0,1fr) 194px}
+ #trail .rb-cabinet{font-size:13px;padding:.64em}
+ #trail .rb-leaf .rb-heading{font-size:1.24em}
+}
+@media(max-width:740px),(max-aspect-ratio:1/1){
+ #trail .rb-layout{grid-template-columns:1fr;max-height:66dvh;overflow:auto}
+ #trail .rb-layout .rb-cover{max-height:none;overflow:visible;min-height:0}
+ #trail .rb-cabinet{height:390px;contain:none}
+ #trail .rb-cabinet .rb-cab-nav{grid-template-columns:repeat(4,1fr)}
+ #trail .rb-cab-body .rb-rack{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,minmax(76px,1fr))}
+ #trail .rb-head .rb-title{font-size:.94em}
+ #trail .rb-reader .rb-head{gap:.4em}
+}

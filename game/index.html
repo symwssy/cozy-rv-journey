@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>慢旅房车 · 离开写字楼去回家</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body data-scene="office">
+  <div id="canvas-container"></div>
+  <button id="prologue-sound" aria-label="序章声音" aria-pressed="false" hidden>声音关</button>
+  <aside id="drive-panel" hidden><strong></strong><span></span><button>轻踩油门</button><button id="drive-auto">切回巡航 · Tab</button></aside>
+  <div id="fx-layer"></div>
+  <section id="narrative">
+    <div class="story-head"><small id="act"></small><h1 id="scene-title"></h1></div>
+    <button id="target"></button>
+    <div id="objective"><div id="task" aria-live="polite"></div>
+      <small>W A S D　移动　 ·　 拖动鼠标环顾　 ·　 点击物品或按 E 互动</small>
+    </div>
+    <div id="reading" class="hidden"><article id="paper"></article></div>
+  </section>
+  <div id="journey" class="hud-layer">
+    <div><span id="chapter"></span><span id="distance"></span></div>
+    <progress id="progress" max="800" value="0"></progress>
+    <small id="chapter-line"></small>
+    <button id="arrive" class="cam-btn hidden">驶入故乡小镇 ›</button>
+  </div>
+
+  <!-- Sleep / Goodnight Modal Overlay (shown when lying on the 3D bed) -->
+  <div id="sleep-overlay" class="sleep-overlay hidden">
+    <div class="sleep-card">
+      <div class="sleep-moon">☽</div>
+      <h2 id="sleep-title">第 1 天 · 晚安</h2>
+      <p id="sleep-summary">躺在房车温暖的拼布被窝里，听着窗外的风声慢慢入睡…</p>
+      <div class="sleep-actions">
+        <button data-period="1" class="icon-btn">午后</button>
+        <button data-period="2" class="icon-btn">黄昏</button>
+        <button data-period="3" class="icon-btn">夜晚</button>
+        <button id="btn-stay-bed" class="icon-btn">继续躺一会儿</button>
+        <button id="btn-wake-up" class="cam-btn">明早醒来</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Polaroid Shutter Flash & Developing Preview -->
+  <div id="camera-flash" class="camera-flash"></div>
+  <div id="polaroid-preview" class="polaroid-preview hidden">
+    <div class="polaroid-card">
+      <img id="polaroid-img" alt="拍立得照片" />
+      <div class="polaroid-caption">
+        <div id="polaroid-place" class="p-place"></div>
+        <div id="polaroid-meta" class="p-meta"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-screen">
+    <div class="loading-card">
+      <div class="loading-icon">🚐</div>
+      <h1>慢旅房车 · 归乡四千公里</h1>
+      <p id="loading-text">正在布置可互动房车与四季风景...</p>
+      <div class="loading-bar"><div id="loading-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- Top Minimal HUD -->
+  <header id="top-hud" class="hud-layer">
+    <div class="brand-pill">
+      <button id="stars" title="驿站星章">☆ 铃溪镇</button>
+    </div>
+
+    <div class="trip-pill">
+      <div class="trip-stat">
+        <span class="label" id="day-label">第 1 天</span>
+        <span class="value" id="odometer">0.00 km</span>
+      </div>
+      <div class="trip-stat">
+        <span class="label">⛽ 油量</span>
+        <span class="value" id="fuel-readout">100%</span>
+      </div>
+      <div class="trip-stat" id="trip-coins">
+        <span class="label">旅币</span>
+        <span class="value" id="coins-readout">0</span>
+      </div>
+      <div class="view-switch">
+        <button class="mini-pill active" data-cam="full" title="WASD 移动，拖动鼠标环顾">车内走动</button>
+        <button class="mini-pill" data-cam="sit" title="坐在3D椅子上看窗外喝咖啡">窗边落座</button>
+        <button class="mini-pill" data-cam="sketch" title="俯看桌上的旅行速写">桌上速写</button>
+        <button class="mini-pill" data-cam="close" title="靠近全景窗看风景">贴窗赏景</button>
+        <button class="mini-pill" data-cam="sleep" title="暂停巡航或到站后休息">卧铺休息</button>
+      </div>
+      <button id="btn-polaroid" class="cam-btn" title="拍照 · P 或 C" aria-keyshortcuts="P C">拍照 · P</button>
+      <button id="btn-zen" class="icon-btn" title="纯净赏景 · H" aria-keyshortcuts="H">隐 · H</button>
+    </div>
+  </header>
+
+  <!-- Hover Tooltip & Toast -->
+  <div id="hover-hint" class="hover-hint hidden">点击互动</div>
+  <div id="toast" class="toast hidden"></div>
+  <button id="zen-exit" class="zen-exit hidden" aria-keyshortcuts="H">显示界面 · H</button>
+
+  <!-- Floating Feature Drawer Panel -->
+  <section id="feature-drawer" class="feature-drawer hidden">
+    <div class="drawer-header">
+      <h2 id="drawer-title">面板</h2>
+      <button id="drawer-close" class="icon-btn">✕ 关闭</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </section>
+
+  <!-- Bottom Compact Cozy Dock -->
+  <footer id="control-dock" class="hud-layer">
+    <div class="dock-row">
+      <div class="dock-group">
+        <button class="dock-tab" data-panel="map" aria-keyshortcuts="M">路线册<span class="shortcut">· M</span></button>
+        <div class="memory-pair">
+          <button class="dock-tab" data-panel="packing" aria-keyshortcuts="B" title="归乡百物志 · B">收集图鉴<span class="shortcut">· B</span></button>
+          <button class="dock-tab" data-panel="journal" aria-keyshortcuts="J" title="旅行手账 · J">旅行手账 <span id="journal-count" class="badge">0</span></button>
+        </div>
+        <button class="dock-tab" data-panel="craft" aria-keyshortcuts="F">饮品制作</button>
+        <button class="dock-tab" data-panel="style" aria-keyshortcuts="U">改造目录 · U</button>
+        <button id="more" class="action-btn" aria-expanded="false">车内选项</button>
+        <button class="dock-tab" data-panel="mixer">混音台</button>
+        <button class="dock-tab" data-panel="guest">窗台与猫</button>
+      </div>
+
+      <div class="dock-group">
+        <button id="btn-stall" class="action-btn" hidden>窗边摆摊</button>
+        <button id="btn-drive-toggle" class="action-btn active" aria-keyshortcuts="Space">暂停巡航</button>
+        <input id="speed-slider" type="range" min="0" max="70" value="32" step="1" title="巡航速度" />
+        <button id="btn-window-open" class="action-btn" title="推开/关闭车窗透气">开窗透气</button>
+        <button id="btn-curtain" class="action-btn" title="拉动窗帘">窗帘</button>
+        <button id="btn-fairy" class="action-btn active" title="串灯">串灯</button>
+        <button id="btn-audio" class="action-btn" aria-label="旅途声音" aria-pressed="false" title="开启旅途声音">🔇</button>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

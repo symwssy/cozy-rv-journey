@@ -1,0 +1,28 @@
+# Local secrets / env
+.env
+.env*.local
+
+# Dependencies
+node_modules/
+
+# Build outputs
+game/dist/
+game/dist-*/
+
+# Verification screenshot outputs
+checks/
+
+# Blender backups & Python caches
+*.blend1
+*.blend2
+__pycache__/
+*.py[cod]
+
+# Release archives
+*.zip
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

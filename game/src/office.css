@@ -1,0 +1,22 @@
+#canvas-container canvas{transition:filter 1.7s ease}
+body.overcast #canvas-container canvas{filter:saturate(.53) contrast(.97)}
+#canvas-container:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 35%,#0c16285c 90%,#070d1a8c);opacity:0;transition:opacity 1.9s ease}
+body.overcast #canvas-container:after{opacity:1}
+#reading #paper{color:#374254;background:linear-gradient(98deg,#e0e5e8,#fcfaf5 26%,#eff2f3);font-family:"Songti SC",SimSun,serif;transform-origin:center bottom}
+#paper small{display:flex;justify-content:space-between;align-items:center;gap:.7em}
+#paper small span{font:italic 15px Georgia,serif;letter-spacing:.08em;white-space:nowrap}
+#paper h2{text-align:center}
+#paper .signature{text-align:right;position:relative;margin:2.1em .8em 1.7em}
+#paper .signature span{position:absolute;right:0;top:50%;transform:translateY(-50%) rotate(-19deg);width:80px;height:80px;border:3px double;border-radius:50%;line-height:74px;text-align:center;color:#b32928bf;font-size:14px}
+#paper .reflection{font-family:"Microsoft Yahei",sans-serif;color:#596273}
+#paper button{cursor:pointer}
+#narrative #target[data-step=rise]{top:70%!important;left:50%!important;padding:11px 22px;border-radius:24px}
+#narrative #target[data-step=rise]:after{display:none}
+@media(max-width:540px){
+ #reading #paper{max-height:84dvh;padding:24px}
+ #paper button{margin-top:4px}
+ #paper h2{font-size:20px}
+ #prologue-sound{font-size:12px;padding:5px 9px;right:10px;top:10px}
+ #departure{padding:0 24px;text-align:center}
+}
+@media(prefers-reduced-motion:reduce){#canvas-container canvas,#canvas-container:after{transition:none}}

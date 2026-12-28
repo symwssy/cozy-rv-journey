@@ -1,0 +1,59 @@
+﻿#trail:has(.workshop) {
+ width: min(800px,94vw);
+ max-height: 92vh;
+ padding: clamp(14px,2vw,26px);
+}
+#trail:has(.workshop) h2 { margin: 5px 0; }
+#trail:has(.workshop) p { margin: 0 0 8px; color: #806444; }
+.workshop .ws-strip {
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:10px;
+ margin:8px 0 13px;
+ line-height:1.55;
+}
+.workshop .ws-strip strong {
+ flex:none;
+ border-radius:16px;
+ padding:3px 13px;
+ background:#e0ead4;
+ color:#285b48;
+ font-size:14px;
+}
+#trail .workshop canvas {
+ display:block;
+ cursor:grab;
+ max-height:48vh;
+ object-fit:fill;
+ user-select:none;
+}
+#trail .workshop canvas:active { cursor:grabbing; }
+.workshop .ws-tools {
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ gap:8px;
+ color:#754631;
+ font-size:14px;
+ margin:10px 0 0;
+}
+#trail .workshop .ws-tools button {
+ color:#77492e;
+ background:#f8e8cc;
+ padding:8px 14px;
+}
+#trail .workshop .ws-tools button:hover {background:#f6d599}
+#trail .workshop .ws-keep {
+ width:100%;
+ margin-top:10px;
+ background:#a85132;
+ font-size:16px;
+}
+#trail .workshop .ws-keep[hidden] { display:none; }
+#trail .workshop .ws-keep:hover { background:#7e361f; }
+@media(max-width:560px){
+ #trail .workshop { font-size:14px; }
+ #trail:has(.workshop) h2 { font-size:21px; }
+ #trail:has(.workshop) .choices button { font-size:13px;padding:8px 10px; }
+}

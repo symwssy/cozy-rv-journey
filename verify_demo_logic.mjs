@@ -1,0 +1,140 @@
+// Run with Node 22.15+ or 24. No browser storage or build files are touched.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+import {chapterSummary,payload,validCaption} from './game/src/postscript.js'
+import {enterChapter,progress,restore,snapshot} from './game/src/progress.js'
+import {regions} from './game/src/regions.js'
+
+// Resolve the same extensionless imports as Vite. No rendering is needed to
+// exercise townLife.interact, so omit the stylesheet side effects.
+const loader=registerHooks({resolve(specifier,context,next){
+ if(specifier.endsWith('.css'))return {shortCircuit:true,url:'data:text/javascript,'}
+ return next(/^\.\/[^.]+$/.test(specifier)?specifier+'.js':specifier,context)
+}})
+const {townLife}=await import('./game/src/townLife.js')
+loader.deregister()
+
+const page=chapter=>({chapter,run:1})
+const reload=d=>restore(structuredClone(d))
+test('rainy office and manual drive remain at S0 through a reload',()=>{
+ assert.equal(restore().mood,0)
+ const d=restore({started:true,cruise:false,mood:1})
+ assert.equal(d.mood,0)
+ progress(d)
+ assert.equal(reload(d).mood,0)
+ assert.equal(restore({started:true}).mood,1)
+})
+
+test('one star advances mood without a second payout or a premature bloom',()=>{
+ const d=restore({started:true})
+ const stages=[2,3,4,4,5]
+ for(let n=0;n<5;n++){
+  if(n){snapshot(d);enterChapter(d,n)}
+  Object.assign(d,{met:true,sales:3,newSales:1,customSales:1,renovations:1,build:1,mirrorServed:n===4})
+  progress(d)
+  assert.equal(d.stars[n],0)
+  if(n===4)assert.equal(reload(d).mood,4)
+  d.pages.push(page(n))
+  progress(d)
+  assert.equal(d.stars[n],1)
+  assert.equal(d.mood,stages[n])
+  const copy=reload(d)
+  progress(copy)
+  assert.equal(copy.mood,stages[n])
+  assert.equal(copy.coins,d.coins)
+ }
+ assert.equal(d.coins,400)
+ snapshot(d);enterChapter(d,0)
+ assert.equal(reload(d).mood,5)
+})
+
+test('legacy saves restore current progress when revisiting, correcting early S5',()=>{
+ for(const chapter of [3,4]){
+  const d=restore({started:true,chapter,mood:5,stars:[1,1,1,1,0]})
+  assert.equal(d.mood,4)
+ }
+ assert.equal(restore({started:true,chapter:0,returnTrip:{chapter:3}}).mood,4)
+ assert.equal(restore({started:true,chapter:0,pages:[page(0)]}).mood,2)
+ assert.equal(restore({started:true,chapter:0,pages:[0,1,2,3,4].map(page)}).mood,5)
+ assert.equal(restore({started:true,chapter:0,mood:5,run:2,pages:[0,1,2,3,4].map(page)}).mood,1)
+})
+
+const hand='在朵央的摊上亲手做了手编织带（松绿和落日）'
+const host='请朵央代做了手编织带（姜黄和湖蓝）'
+const cup='在铃溪镇第1次出杯，我亲手做了一杯经典手冲咖啡，从房车窗边递给朵央'
+test('a handmade ribbon survives competing memories and the provider limit',()=>{
+ const d=restore({started:true,km:400,visit:1,posted:'明信片',events:[cup,host,'收养了橘猫',
+  ...Array.from({length:50},(_,i)=>'在小镇里散步 '+i),hand],
+  photos:[{run:1,chapter:0,url:'private'},{run:2,chapter:0},{run:1,chapter:1},{run:1,chapter:0,url:'private'}]})
+ const p=chapterSummary(d),data=payload(p)
+ assert.match(p.body,/亲手做了手编织带（松绿和落日）/)
+ assert.doesNotMatch(p.body,/代做|停了两回/)
+ assert.equal(p.photo,3)
+ assert.equal(data.photoCount,2)
+ assert.equal(data.chapter,0)
+ assert.equal(data.myActions.length,48)
+ assert.equal(data.myActions[47],hand)
+ assert.ok(!JSON.stringify(data).includes('private'))
+ assert.equal(validCaption({title:p.title,body:p.body,refs:[47]},data.myActions),true)
+ assert.equal(validCaption({title:p.title,body:p.body.replace('织带','花束'),refs:[47]},data.myActions),false)
+ assert.equal(payload({...p,photoCount:undefined,photo:0}).photoCount,1)
+ assert.equal(payload({...p,photoCount:undefined,photo:-1}).photoCount,0)
+})
+test('a sale is not a handicraft and a delegated ribbon stays delegated',()=>{
+ const d=restore({started:true,events:[cup]})
+ assert.match(chapterSummary(d).body,/递给朵央一杯刚做好的经典手冲咖啡/)
+ assert.doesNotMatch(chapterSummary(d).body,/织带/)
+ d.events.push(host)
+ assert.match(chapterSummary(d).body,/请朵央代做了手编织带/)
+})
+
+function greet(d){
+ let line
+ const life=townLife({data:d,menu:(_,s)=>line=s,region:()=>regions[d.chapter],
+  left:()=>[],event:t=>d.events.push(t),save:()=>{}})
+ life.interact(4)
+ return line
+}
+test('only a real return with a player craft recalls the chosen colours',()=>{
+ const r=regions[0]
+ const d=restore({started:true,station:1,visit:1})
+ assert.ok(greet(d).includes(r.line))
+ Object.assign(d,{maker:'player',made:'手编织带'})
+ assert.ok(!greet(d).includes(r.again))
+ Object.assign(d,{visit:2,station:2})
+ assert.ok(greet(d).includes(r.again))
+ assert.ok(!greet(reload(d)).includes(r.again))
+ const delegated=restore({started:true,met:true,station:2,visit:2,made:'手编织带',maker:'host'})
+ assert.ok(!greet(delegated).includes(r.again))
+ const skipped=restore({started:true,met:true,station:2,visit:2})
+ assert.ok(!greet(skipped).includes(r.again))
+ const newGuest=restore({started:true,station:2,visit:2})
+ assert.ok(greet(newGuest).includes(r.line))
+ assert.ok(!greet(newGuest).includes(r.again))
+})
+
+test('legacy tutorial distance remains separate from chapter mileage after reload',()=>{
+ const d=restore({started:true,cruise:false,km:9.7,fuel:97})
+ assert.deepEqual([d.km,d.introKm,d.fuel,d.mood],[0,9.7,100,0])
+ assert.equal(reload(d).introKm,9.7)
+ const resumed=restore({started:true,cruise:true,km:9.7,fuel:97})
+ assert.deepEqual([resumed.km,resumed.fuel],[9.7,97])
+})
+
+test('window succulent is separate from flower-garden watering and repairs older saves',()=>{
+ const d=restore({started:true,watered:true})
+ assert.equal(d.succulentWatered,false)
+ d.succulentWatered=true
+ snapshot(d);enterChapter(d,1)
+ assert.equal(d.watered,false)
+ assert.equal(reload(d).succulentWatered,true)
+ for(const saved of [{mood:2},{chapter:1},{stars:[1,0,0,0,0]},{returnTrip:{chapter:2}}]){
+  const old=restore({started:true,...saved})
+  assert.equal(old.succulentWatered,true)
+  assert.equal(old.watered,false)
+  assert.deepEqual(old.events,[])
+ }
+ assert.equal(restore({started:true,mugMemory:true,lastDrink:'花茶'}).mugDrink,'花茶')
+ assert.equal(restore({started:true,lastDrink:'手冲咖啡'}).mugDrink,undefined)
+})

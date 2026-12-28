@@ -1,0 +1,171 @@
+/* The recipe booklet lives inside the game's shared modal. */
+#trail:has(.brew-work){
+ --brew-ink:#304c42;
+ --brew-hint:#75674f;
+ --brew-accent:#376956;
+ width:min(774px,94vw);max-height:94dvh;
+ padding:0;border:1px solid #d6ba8a;
+ box-shadow:0 20px 90px #14262170, inset 0 0 52px #dbb87626;
+ color:var(--brew-ink);background:#fff7e6;border-radius:22px;
+}
+#trail:has(.brew-work)>:is(small,h2,p,.choices){display:none}
+#trail .brew-work{
+ text-align:left;line-height:1.52;font-size:15px;
+ padding:clamp(15px,3vw,28px);position:relative;
+ background:radial-gradient(ellipse at 85% 20%,#f6e6bf50,transparent 75%);
+}
+#trail .brew-work button{
+ transition:color .17s,background .17s,box-shadow .17s,border-color .17s,transform .17s;
+ margin:0;border:1px solid transparent;font-family:inherit;letter-spacing:0;
+ line-height:1.45;box-shadow:none;text-align:center;cursor:pointer;
+}
+#trail .brew-work button:focus-visible{outline:3px solid #db964f;outline-offset:3px}
+#trail .brew-top,#trail .brew-controls,#trail .brew-foot{display:flex;justify-content:space-between;align-items:center;gap:14px}
+#trail .brew-top{margin-bottom:16px}
+#trail .brew-kicker{display:block;color:#9c7143;font-size:12px;font-weight:600;letter-spacing:.12em}
+#trail .brew-top h3{font-family:"Noto Serif SC","Songti SC","STZhongsong",serif;font-size:clamp(23px,3vw,30px);line-height:1.24;margin:6px 0 0;color:#264e41}
+#trail .brew-work .brew-close{padding:7px 18px;border-radius:24px;background:#f5e9d4;color:#6d523a;border-color:#ead9ba}
+#trail .brew-work .brew-close:hover{background:#f0ddba}
+#trail .brew-recipes{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+#trail .brew-work .brew-pick{
+ display:flex;align-items:center;justify-content:flex-start;gap:6px;
+ text-align:left;color:var(--brew-ink);border-radius:15px;padding:20px 12px;
+ background-color:#fffcf1;background-image:radial-gradient(circle at 17% 64%,#f5e4c479,transparent 54%);
+ border-color:#e7d2af;min-height:128px;
+}
+#trail .brew-work .brew-pick:hover{border-color:var(--brew-accent);box-shadow:0 5px 15px #684c2421;transform:translateY(-2px)}
+#trail .brew-work .brew-pick.brew-wanted{border-color:#477b67;background-color:#fff3d3;box-shadow:inset 0 0 0 1px #477b67}
+#trail .brew-buttons{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#trail .brew-work .brew-advance.brew-repeat{background:#ecdeca;color:#6d523a}
+#trail .brew-work .brew-orders[hidden]{display:none}
+#trail .brew-pick svg{flex:0 1 35%;min-width:60px;width:35%;max-width:125px;overflow:visible}
+#trail .brew-pick-copy{display:flex;flex-direction:column;gap:5px}
+#trail .brew-pick strong{font-size:19px;color:var(--brew-accent);line-height:1.3}
+#trail .brew-pick span,#trail .brew-guidance span{color:var(--brew-hint);font-size:14px}
+#trail .brew-pick b{color:#577462;font-size:12px;letter-spacing:.025em}
+#trail .brew-bottom{font-size:13px;color:#795f45;text-align:center;margin-top:17px}
+#trail .brew-track{display:flex;gap:4px;align-items:start;margin:2px 0 13px}
+#trail .brew-tab{flex:1;min-width:0;font-size:12px;text-align:center;color:#8a7d68;line-height:1.24}
+#trail .brew-tab i{height:4px;display:block;margin:0 0 8px;background:#ede1c8;border-radius:4px}
+#trail .brew-tab.current{color:var(--brew-accent);font-weight:bold}
+#trail .brew-tab.current i{background:var(--brew-accent)}
+#trail .brew-tab.done{color:#486c55}
+#trail .brew-tab.done i{background:#74a18a}
+#trail .brew-view{
+ position:relative;isolation:isolate;overflow:hidden;border-radius:14px;
+ display:grid;place-items:center;height:clamp(208px,min(42vh,44vw),345px);
+ background:#d4be97;touch-action:none;cursor:grab;user-select:none;
+}
+#trail .brew-view.is-working{cursor:grabbing}
+#trail .brew-view svg{max-height:92%;width:80%}
+#trail .brew-view canvas{
+ position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;
+ border:0;touch-action:none;border-radius:0;pointer-events:none;
+}
+#trail .brew-view::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 55px #4727114a;z-index:1}
+#trail .brew-indicator,#trail .brew-meter{z-index:2;position:absolute;pointer-events:none;font-size:13px;line-height:1;color:#fff4dc;background:#233e38e0;border-radius:22px;padding:9px 14px;font-variant-numeric:tabular-nums}
+#trail .brew-indicator{bottom:12px;right:12px}
+#trail .brew-meter{top:12px;left:12px}
+#trail .brew-view.is-working .brew-indicator{opacity:.25}
+#trail .brew-controls{margin-top:16px}
+#trail .brew-guidance{display:grid;gap:3px;align-content:center}
+#trail .brew-guidance strong{font-size:18px;font-weight:700}
+#trail .brew-work :is(.brew-advance,.brew-orders){padding:12px 26px;background:#28594f;color:#fff9e8;font-size:16px;font-weight:600;border-radius:12px;white-space:nowrap}
+#trail .brew-work :is(.brew-advance,.brew-orders):hover{background:#3c7465}
+#trail .brew-work :is(.brew-advance,.brew-orders):active{transform:translateY(2px)}
+#trail .brew-progress{height:4px;border-radius:4px;background:#eadcc6;margin-top:12px;overflow:hidden}
+#trail .brew-progress i{display:block;background:var(--brew-accent);width:100%;height:100%;transform-origin:left}
+#trail .brew-foot{margin-top:12px}
+#trail .brew-foot span{font-size:12px;color:var(--brew-hint);text-align:right}
+#trail .brew-work .brew-link{font-size:14px;font-weight:600;color:#406c57;padding:3px 0;background:transparent;white-space:nowrap}
+#trail .brew-work .brew-link:hover{color:var(--brew-accent)}
+@media(max-width:670px){
+ #trail .brew-controls:has(.brew-repeat){display:grid;gap:10px}
+ #trail .brew-controls:has(.brew-repeat) .brew-buttons{justify-content:flex-start}
+ #trail .brew-recipes{gap:8px}
+ #trail .brew-work .brew-pick{flex-direction:column;align-items:flex-start;padding:12px}
+ #trail .brew-pick svg{width:80%;height:78px;flex:none;align-self:center}
+ #trail .brew-pick strong{font-size:16px}
+ #trail .brew-pick span{font-size:12px}
+ #trail .brew-tab{font-size:11px}
+ #trail .brew-guidance strong{font-size:16px}
+ #trail .brew-guidance span{font-size:13px}
+ #trail .brew-work :is(.brew-advance,.brew-orders){font-size:14px;padding:12px 14px}
+}
+@media(max-height:610px){
+ #trail .brew-work{padding:14px 18px}
+ #trail .brew-top,#trail .brew-track{margin-bottom:9px}
+ #trail .brew-kicker{display:none}
+ #trail .brew-top h3{font-size:22px;margin-top:0}
+ #trail .brew-view{height:max(164px,39dvh)}
+ #trail .brew-foot,#trail .brew-controls{margin-top:10px}
+ #trail .brew-work .brew-pick{min-height:97px;padding:8px 12px}
+}
+
+/* Instrument panel. The moving needle uses the same saved scale as the 3D cup. */
+#trail .brew-work [hidden]{display:none!important}
+#trail .brew-tools,#trail .brew-options{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#725d40;font-size:13px}
+#trail .brew-tools{margin-bottom:12px}
+#trail .brew-work .brew-mode,#trail .brew-options select,#trail .brew-work .brew-action{
+ padding:6px 12px;border-radius:10px;border:1px solid #dfcfac;
+ color:#446a54;background:#fbf1dc;font:inherit;font-size:13px;white-space:nowrap
+}
+#trail .brew-work .brew-mode[aria-pressed=true],#trail .brew-work .brew-mode:hover,#trail .brew-work .brew-action:hover{
+ background:#e0ece0;border-color:#8bb398
+}
+#trail .brew-work .brew-mode:before{content:'◌';padding-right:6px}
+#trail .brew-work .brew-mode[aria-pressed=true]:before{content:'●'}
+#trail .brew-work .brew-action{background:#fffaf1;min-height:38px}
+#trail .brew-work .brew-spill{
+ color:#8d4229;text-align:left;background:#f4dfc6;width:100%;
+ padding:12px 15px;border-radius:12px;margin-bottom:12px
+}
+#trail .brew-work .brew-pick:disabled{cursor:default;filter:saturate(.5);opacity:.72;transform:none;box-shadow:none}
+#trail .brew-next{padding:12px;color:#7b674e;text-align:center;background:#f4e9d5;border-radius:12px;margin-top:15px;font-size:14px}
+#trail .brew-gauge{
+ position:absolute;left:7%;right:7%;bottom:17px;height:15px;z-index:4;
+ border-radius:8px;background:#613c33db;
+ box-shadow:0 0 0 2px #fff6e7,0 2px 16px #2f1e12a6;pointer-events:none
+}
+#trail .brew-gauge i{position:absolute;top:0;bottom:0;background:#d9a64c}
+#trail .brew-gauge i.sweet{background:#81d394;box-shadow:inset 0 0 0 1px #d4ffca}
+#trail .brew-gauge b{position:absolute;top:-6px;bottom:-6px;width:4px;border-radius:4px;background:#fff9ee;box-shadow:0 0 0 1px #2e4531,0 2px 4px #302216cf;transform:translateX(-50%)}
+#trail .measured .brew-indicator{bottom:auto;top:12px}
+#trail .measured .brew-meter.green{background:#236949ef}
+#trail .brew-view.measured.is-working .brew-indicator{opacity:1}
+#trail .brew-target{
+ pointer-events:none;z-index:2;position:absolute;width:auto;height:53%;aspect-ratio:1;border:3px dashed #fff7d7dd;
+ border-radius:50%;filter:drop-shadow(0px 1px 3px #452212)
+}
+#trail .brew-target:not(.heart) svg{display:none}
+#trail .brew-target.heart{border:0}
+#trail .brew-target.heart svg{width:100%;height:100%;max-height:100%;display:block;fill:none;stroke:#fff3d8;stroke-width:3;stroke-dasharray:5 3}
+#trail .brew-view.spilled:after{background:linear-gradient(0deg,#622a1c63,transparent 70%)}
+#trail .brew-options{margin-top:10px;justify-content:start;flex-wrap:wrap}
+#trail .brew-options select{cursor:pointer}
+#trail .brew-guidance{flex:1;min-width:0}
+#trail .brew-foot span{text-align:center}
+#trail .brew-work .brew-advance{touch-action:none}
+#trail .brew-work .brew-advance:disabled{opacity:.68;cursor:wait}
+#trail .brew-work .brew-buttons{gap:7px}
+#trail .brew-work .brew-aside:empty{display:none}
+@media(max-height:760px){
+ #trail .brew-work{padding:17px 21px}
+ #trail .brew-top{margin-bottom:13px}
+ #trail .brew-controls{margin-top:12px}
+ #trail .brew-view{height:clamp(184px,min(38dvh,44vw),318px)}
+}
+@media(max-width:620px){
+ #trail .brew-work{padding:15px}
+ #trail .brew-controls{flex-direction:column;align-items:stretch;gap:8px}
+ #trail .brew-buttons{justify-content:start}
+ #trail .brew-tab span{display:none}
+ #trail .brew-tab i{margin-bottom:0}
+ #trail .brew-foot span{font-size:11px}
+ #trail .brew-work .brew-mode,#trail .brew-options select{font-size:12px;padding:5px 7px}
+ #trail .brew-indicator,#trail .brew-meter{font-size:11px;padding:8px;max-width:48%;line-height:1.2}
+ #trail .brew-tools,#trail .brew-options{font-size:11px}
+ #trail .brew-foot{gap:7px}
+ #trail .brew-top h3{font-size:21px}
+ #trail .brew-work .brew-close{white-space:nowrap}
+}

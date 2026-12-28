@@ -1,0 +1,77 @@
+/* A closer look at things along the path. All actions remain keyboard buttons. */
+#trail .sw-land{
+ isolation:isolate;position:relative;overflow:hidden;aspect-ratio:600/270;
+ border-radius:8px;box-shadow:0 2px 7px #3e3e1c25
+}
+#trail:has(.sw-land){width:min(94vw,668px)}
+#trail .sw-back{display:block;position:absolute;inset:0;width:100%;height:100%}
+#trail .sw-tree{
+ background:radial-gradient(circle at 34% 74%,#faf3ba,#bccd73 28%,transparent 63%),
+ linear-gradient(#296843,#9aaf51)
+}
+#trail .sw-water{
+ background:radial-gradient(ellipse at 65% -17%,#bee1b4,transparent 60%),
+ linear-gradient(160deg,#73bea0 2%,#3d9ca0 45%,#286477)
+}
+#trail .sw-land button{
+ border:0;background:none;border-radius:50%;position:absolute;padding:0;
+ filter:drop-shadow(0 6px 2px #18332450);cursor:pointer
+}
+#trail .sw-land button:focus-visible{outline:3px solid #fffee8}
+#trail .sw-land svg{display:block;width:100%}
+#trail .sw-land .sw-fish{
+ width:22%;animation:sw-stream 9s alternate infinite ease-in-out
+}
+#trail .sw-land .sw-swim0{left:9%;top:13%}
+#trail .sw-land .sw-swim1{left:66%;top:36%;animation:sw-return 11s alternate infinite ease-in-out}
+#trail .sw-land .sw-swim2{left:19%;top:64%;animation-duration:13s;animation-delay:-4s}
+#trail .sw-land .sw-cork{animation:sw-float 1.8s alternate infinite ease-in-out}
+#trail .sw-land .sw-swim1 svg{transform:scaleX(-1)}
+#trail .sw-land .sw-fish:is(:hover,:focus-visible){animation-play-state:paused}
+#trail .sw-land .sw-fish.sw-spotted::before{
+ content:'';position:absolute;right:15%;bottom:91%;width:7%;aspect-ratio:1;
+ border:2px solid #fdf1b7;border-radius:50%;box-shadow:-9px -7px 0 -2px #fffed5d9
+}
+#trail .sw-land .sw-fruit{width:15%;transition:transform .4s,opacity .41s}
+#trail .sw-land .sw-fruit:enabled:hover{transform:scale(1.08) rotate(9deg)}
+#trail .sw-land .sw-fruit:disabled{cursor:default}
+#trail .sw-land .sw-fruit.sw-picked{transform:translateY(63%) rotate(15deg);opacity:0}
+#trail .sw-note{
+ font:500 15px/1.6 "Microsoft YaHei",sans-serif;
+ color:#315743;margin:.86em 0 0;min-height:1.6em
+}
+#trail .sw-letter{
+ display:grid;grid-template-columns:1fr 1.72fr;align-items:center;gap:5%;
+ padding:5%;box-shadow:0 4px 11px #70442322,0 0 0 1px #955c2424 inset;
+ background:#fff2d3;
+ border:5px solid transparent;
+ border-image:repeating-linear-gradient(135deg,#a24537 0 12px,#fffcdd 12px 24px,#3f7976 24px 36px,#fffcdd 36px 48px) 5;
+ color:#433828;font:17px/1.92 KaiTi,STKaiti,"Noto Serif SC",serif;
+}
+#trail .sw-address{position:relative;transform:rotate(-5deg)}
+#trail .sw-address img{
+ display:block;width:100%;aspect-ratio:5/6;object-fit:cover;
+ border:6px solid white;box-shadow:1px 4px 8px #673d2826;border-radius:0
+}
+#trail .sw-stamp{
+ position:absolute;right:-10%;bottom:-14%;display:grid;place-content:center;
+ transform:rotate(14deg);width:73px;height:73px;border-radius:50%;
+ border:4px double currentColor;white-space:pre-line;text-align:center;
+ font:700 14px/1.42 KaiTi,STKaiti,serif;color:#a73c29;background:#f9e8cda8
+}
+#trail .sw-signed{text-align:right}
+#trail .sw-lines{
+ background:repeating-linear-gradient(transparent 0 calc(1.92em - 1px),#af967365 calc(1.92em - 1px) 1.92em)
+}
+#trail .sw-letter-options+.choices button:not(:last-child){text-align:left;line-height:1.64}
+@keyframes sw-float{to{transform:translateY(7px)}}
+@keyframes sw-stream{to{transform:translate(95%,-7%) rotate(-5deg)}}
+@keyframes sw-return{to{transform:translate(-53%,12%) rotate(-8deg)}}
+@media (max-width:570px){
+ #trail .sw-letter{grid-template-columns:1fr 2fr;font-size:15px}
+ #trail .sw-stamp{font-size:11px;width:57px;height:57px}
+}
+@media (prefers-reduced-motion:reduce){
+ #trail .sw-land .sw-fish,#trail .sw-land .sw-cork{animation:none}
+ #trail .sw-land .sw-fruit{transition:none}
+}

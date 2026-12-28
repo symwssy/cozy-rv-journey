@@ -1,0 +1,148 @@
+/* Pinned counter tickets remain readable against bright skies and at night. */
+.stall-tickets{
+  position:fixed;z-index:41;top:18px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:flex-start;justify-content:center;gap:13px;
+  font-family:"Microsoft YaHei",sans-serif;
+}
+.stall-tickets[hidden],body.zen-mode .stall-tickets,body:not([data-scene=rv]) .stall-tickets,
+body:has(#trail[open] .brew-work) .stall-tickets{display:none}
+.stall-ticket{
+  display:flex;align-items:center;position:relative;gap:14px;
+  padding:14px 17px 12px 13px;max-width:210px;
+  color:#493422;background:linear-gradient(105deg,#fff9eb,#fff4da 71%,#f6e5c4);
+  border-radius:2px 4px 4px 3px;box-shadow:0 6px 16px #321f1452;
+  text-align:left;cursor:pointer;border:none;font:inherit;
+  transform:rotate(-2deg);transition:translate .16s ease-out;
+}
+.stall-ticket:nth-child(2){transform:rotate(1deg)}
+.stall-ticket:nth-child(3){transform:rotate(2deg)}
+.stall-ticket:hover,.stall-ticket:focus-visible{translate:0 4px}
+.stall-ticket::before{
+  content:"";position:absolute;top:-6px;left:50%;width:41px;height:11px;
+  transform:translateX(-50%) rotate(-3deg);background:#aa7546;
+  border-inline:1px solid #b8875b;box-shadow:0 2px 2px #8a5b3266;
+}
+.stall-ticket[aria-pressed=true]::before{background:#397464}
+.stall-ticket[aria-pressed=true]{box-shadow:0 6px 16px #321f1452,inset 0 -4px #397464}
+.stall-ticket span,.stall-ticket em,.stall-ticket strong{display:block;white-space:nowrap}
+.stall-ticket span{font-size:12px;color:#3f695a}
+.stall-ticket strong{font-size:16px;font-family:KaiTi,"Microsoft YaHei",serif;margin:2px 0}
+.stall-ticket em{border-top:1px dashed #d1b88f;color:#a3542a;font:600 12px/1.4 "Microsoft YaHei",sans-serif;padding-top:4px}
+.stall-ticket:disabled{cursor:default}
+#trail:has(.stall-card,.stall-pending){
+  margin:auto auto clamp(10px,3vh,30px);width:min(714px,95vw);max-height:70dvh;
+  padding:18px 24px 20px;background:#fff9eaf7;
+  border:1px solid #ffdda8;border-radius:12px;
+  box-shadow:0 4px 22px #42321766;backdrop-filter:blur(9px);
+}
+#trail:has(.stall-card,.stall-pending)::backdrop{background:linear-gradient(#251c0a06 40%,#24150745);backdrop-filter:none}
+#trail:has(.stall-card,.stall-pending)>small{display:none}
+#trail:has(.stall-card,.stall-pending)>h2{font:700 23px/1.2 KaiTi,serif;margin:0;color:#2d5548}
+#trail:has(.stall-card,.stall-pending)>p{font-size:15px;line-height:1.55;margin:7px 0 10px}
+#trail:has(.stall-card,.stall-pending) .choices{margin-top:12px;align-items:center}
+#trail:has(.stall-card,.stall-pending) .choices button{padding:9px 14px}
+#trail:has(.stall-card,.stall-pending) .choices button:not(:first-child){background:transparent;color:#68442f}
+#trail:has(.stall-card,.stall-pending) .choices button:last-child{margin-left:auto}
+#trail:has(.stall-card,.stall-pending) .choices button:not(:first-child):hover{background:#f3e2c9}
+#trail .stall-request,#trail .stall-receipt{display:flex;align-items:center;gap:8px 11px;flex-wrap:wrap;border-top:1px dashed #c2a576;padding-top:8px}
+#trail .stall-request strong,#trail .stall-receipt strong{font:700 19px KaiTi,serif}
+#trail .stall-request em{font:600 13px "Microsoft YaHei",sans-serif;border:1px solid #cedec6;padding:2px 6px;color:#2d5548;background:#e9f0da;border-radius:5px}
+#trail .stall-request span,#trail .stall-receipt span{font-size:13px;color:#7f553c;margin-left:auto}
+#trail .stall-receipt strong{color:#8d4c22}
+#trail .stall-receipt .stall-present{color:#2d5548}
+#trail .stall-request .stall-glass{transform:scale(.8)}
+#trail .stall-advice,#trail .stall-lesson{font-size:14px;line-height:1.45;text-align:left;color:#785036;margin-top:6px}
+#trail .stall-tray{color:#3d6455;background:#e7eddd;border:1px dashed #87a38a;border-radius:8px;text-align:center;padding:5px 8px;font-size:13px;margin:6px 0}
+#trail .stall-tray.over{background:#29554d;color:#fff8ec}
+#trail .stall-orders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#trail .stall-orders button{
+ display:flex;gap:11px;align-items:center;text-align:left;touch-action:none;
+ padding:8px 9px;position:relative;cursor:grab;
+ background:#f7ecd6;color:#563a2d;border:1px solid #ddc498;
+}
+#trail .stall-orders button.lifted{box-shadow:0 8px 24px #40261350;z-index:1;cursor:grabbing}
+#trail .stall-orders .stall-favourite{background:#edf1dc;border-color:#5c8367}
+#trail .stall-orders button:not(:disabled):hover,#trail .stall-orders button:focus-visible{
+ background:#fffcf1;box-shadow:inset 0 0 0 2px #397360;
+}
+#trail .stall-orders button:disabled{
+ background:#eee7db;color:#7d766a;border:1px dashed #c5b59b;cursor:default;
+}
+#trail .stall-orders button:disabled .stall-glass{filter:saturate(.45);opacity:.65}
+#trail .stall-orders strong{font-size:14px}
+#trail .stall-orders strong+span{display:block;margin-top:3px;font-size:12px}
+.stall-glass{font-style:normal}
+.stall-glass {
+  display:inline-block;
+  position: relative;
+  flex:none;
+  width: 30px;
+  height: 26px;
+  margin: 6px 0 5px;
+  box-shadow: 0 3px 1px #91673025;
+  border-radius: 4px 4px 12px 12px;
+  border: 2px solid #ae825f;
+  background: linear-gradient(#fff5d6 20%,var(--stripe) 20% 73%,#fff5d6 73%);
+}
+.stall-glass::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -2px;
+  width: 100%;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--drink);
+  border: 2px solid #ae825f;
+}
+.stall-glass::after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 9px;
+  left: 100%;
+  top: 3px;
+  border: 3px solid #ae825f;
+  border-radius: 0 10px 10px 0;
+}
+.stall-glass.cold {
+  width: 22px;
+  height: 31px;
+  margin-top: 1px;
+  background: linear-gradient(#fff5d6 8%,var(--drink) 8% 39%,#ffefc8 39% 64%,var(--drink) 64%);
+  border-radius: 3px 3px 6px 6px;
+}
+.stall-glass.cold::after {
+  width: 3px;
+  height: 19px;
+  top: -11px;
+  left: 4px;
+  transform: rotate(-13deg);
+  border: 0;
+  border-radius: 2px;
+  background: var(--stripe);
+}
+
+@media (max-width:960px){
+ .stall-tickets{top:61px;gap:9px}
+ .stall-ticket{padding:10px 9px;gap:9px}
+}
+@media (max-width:705px){
+ .stall-tickets{max-width:98vw;gap:6px}
+ .stall-ticket strong{font-size:14px}
+ .stall-ticket em,.stall-ticket span{font-size:11px}
+ .stall-ticket .stall-glass{display:none}
+ #trail .stall-orders{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #trail:has(.stall-card,.stall-pending){padding:14px 16px}
+ #trail:has(.stall-card,.stall-pending) .choices{gap:6px}
+ #trail:has(.stall-card,.stall-pending) .choices button{padding:8px;font-size:13px}
+}
+@media (max-width:480px){
+ .stall-ticket{padding:9px 6px 11px}
+ .stall-ticket strong{font-size:12px}
+ .stall-ticket em,.stall-ticket span{font-size:10px}
+ #trail .stall-orders .stall-glass{display:none}
+ #trail .stall-orders button{padding:8px 6px}
+ #trail .stall-orders strong,#trail .stall-orders strong+span{font-size:12px}
+ #trail .stall-request span{display:none}
+}
