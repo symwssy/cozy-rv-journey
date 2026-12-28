@@ -24,13 +24,24 @@ export const availableMods=name=>book[name]?.mods||[]
 export const drinkNames=Object.keys(book)
 export const townRecipes=chapter=>drinkNames.filter(k=>book[k].chapter===chapter)
 export const learned=(d,k)=>k==='手冲咖啡'||!!d.recipes?.includes(k)
-export function learnRecipes(d,chapter=d.chapter){
+export function learnRecipe(d,name){
+ if(!Object.hasOwn(book,name)||learned(d,name))return false
  if(!Array.isArray(d.recipes))d.recipes=[]
- const added=townRecipes(chapter).filter(k=>!learned(d,k))
- d.recipes.push(...added)
- return added
+ d.recipes.push(name)
+ return true
 }
-export const mastered=(d,chapter=d.chapter)=>townRecipes(chapter).length>0&&townRecipes(chapter).every(k=>learned(d,k))
+export function learnRecipes(d,chapter=d.chapter){
+ const town=chapter===d.chapter?d:d.archives?.[chapter]
+ const menu=chapter===0?[town?.met&&'花茶',town?.clerkMet&&'牧场鲜奶拿铁']:townRecipes(chapter)
+ return menu.filter(k=>k&&learnRecipe(d,k))
+}
+export function mastered(d,chapter=d.chapter){
+ const town=chapter===d.chapter?d:d.archives?.[chapter]
+ // Some older visitors were given both recipes after a single conversation.
+ if(chapter===0&&!(town?.met&&town?.clerkMet))return false
+ const menu=townRecipes(chapter)
+ return menu.length>0&&menu.every(k=>learned(d,k))
+}
 export function needsEquipment(d,k){
  const {coffee,ice}=book[k].equipment
  const needs=[]
@@ -39,11 +50,27 @@ export function needsEquipment(d,k){
  return needs.join('、')
 }
 export const availableDrinks=d=>drinkNames.filter(k=>learned(d,k)&&!needsEquipment(d,k))
-export function salePrice(d,name,grade='A'){
+// A menu previews the next ingredient. A finished cup keeps its own ingredient
+// even after the last apple has been used or the basket has been refilled.
+export function recipeFor(d,name,cup){
  const recipe=book[name]
+ if(!recipe||d.chapter!==0)return recipe
+ if(name==='手冲咖啡')return {...recipe,mods:[],note:'现磨中细粉，闷蒸三秒后按住注水'}
+ if(name==='花茶')return {...recipe,mods:[],steps:['water','heat','flowers','infuse','serve']}
+ if(name==='果汁'){
+  const apple=cup===undefined?d.orchardFruits?.includes('红苹果'):cup?.fruit==='红苹果'
+  return {...recipe,mods:[],steps:['slice','press','strain','serve'],
+   title:apple?'鲜榨苹果汁':'鲜榨果汁',fruit:apple?'红苹果':null,base:apple?27:24,
+   tone:apple?'#f2bc36':recipe.tone,accent:apple?'#d64930':recipe.accent,
+   note:apple?'用一枚红苹果，压出金黄的果汁':'用车上的常备鲜果，压汁后滤去果籽'}
+ }
+ return {...recipe,mods:[]}
+}
+export function salePrice(d,name,grade='A',cup){
+ const recipe=recipeFor(d,name,cup)
  if(!recipe)return 0
  const u=d.upgrades||{}
- const multiplier=recipe.kind==='coffee'||recipe.kind==='latte'?
+ const multiplier=d.chapter===0&&name==='果汁'?1:recipe.kind==='coffee'||recipe.kind==='latte'?
   (u.coffee>=3?1.6:u.coffee>=2?1.3:1):
   (!hot(name)&&u.ice?1.5:u.tea>=2?1.25:1)
  return Math.round(recipe.base*multiplier*(grade==='S'?1.35:grade==='B'?.75:1))

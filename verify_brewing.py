@@ -7,13 +7,28 @@ root=Path(__file__).resolve().parent
 game=root/'game'
 
 def window_order():
- """Exercise the production build with the genuine clock, RV, queue, and IndexedDB origin."""
+ """Exercise the production build with real time, RV, queue and local storage."""
  import verify_game as rig
  rig.dist=game/os.environ.get('BREW_DIST','dist')
  page=rig.page
  page.set_default_timeout(45000)
  def shot(name):
   if 'shots' in sys.argv:rig.shot('brew-rv-'+name)
+ def open_order():
+  rig.click('#btn-stall')
+  page.wait_for_function("document.querySelector('.stall-ticket')?.textContent.includes('等候')")
+  rig.click('.stall-ticket')
+  assert '少冰' in page.locator('.stall-request').inner_text()
+  rig.click('.stall-brew')
+  page.wait_for_selector('body.brewing .brew-advance')
+  assert not page.locator('dialog[open]').count()
+ def wait_step(action):
+  page.wait_for_function("""action=>{
+   const b=JSON.parse(localStorage.getItem('slow-road.alpine.v1')).brew
+   const s=b.stages['果汁']
+   return !b.spill&&s?.actions[s.step]===action
+  }""",arg=action)
+  return rig.state()['brew']['stages']['果汁']
  def timed():
   # Stop the instrument on its first visibly green frame. No clock substitution.
   value=page.evaluate("""async()=>{
@@ -33,40 +48,43 @@ def window_order():
   print('Green',value,flush=True)
  try:
   rig.goto('rv',station=1,km=400,chapter=1,recipes=['果汁','焦香麦茶'],orchardFruits=['蜜橙'])
-  rig.click('#btn-stall')
-  page.wait_for_function("document.querySelector('.stall-ticket')?.textContent.includes('等候')")
-  rig.click('.stall-ticket')
-  rig.choose('去做饮品')
-  rig.click('.brew-pick[aria-label="果汁"]')
+  open_order()
+  wait_step('slice')
   page.locator('[aria-label="正常冰"]').select_option(label='少冰')
   page.locator('[aria-label="鲜果"]').select_option(label='蜜橙')
   shot('order')
   rig.click('.brew-advance')
-  assert rig.state()['brew']['stages']['果汁']['step']==1
+  assert wait_step('press')['step']==1
   page.reload()
   page.wait_for_selector('#loading-screen.fade-out',state='attached')
-  rig.click('#btn-stall')
-  page.wait_for_function("document.querySelector('.stall-ticket')?.textContent.includes('等候')")
-  rig.click('.stall-ticket')
-  rig.choose('去做饮品')
+  open_order()
+  stage=wait_step('press')
+  assert stage['fruit']=='蜜橙' and stage['mods']==['少冰'],stage
   page.wait_for_selector('.brew-gauge')
   timed()
+  wait_step('strain')
   rig.click('.brew-advance') # strain
+  wait_step('ice')
   rig.click('.brew-advance') # one cube
+  wait_step('serve')
   timed()
+  page.wait_for_selector('body.brewing',state='detached')
+  page.wait_for_selector('.stall-serve[data-drink="3"]')
   shot('ready')
-  assert rig.state()['drinks']['果汁']==1 and not rig.state()['orchardFruits']
-  rig.click('.brew-orders')
-  rig.click('button[data-drink="3"]')
+  d=rig.state()
+  assert d['drinks']['果汁']==1 and not d['orchardFruits']
+  cup=d['drinkLots']['果汁'][-1]
+  assert cup['grade']=='S' and cup['fruit']=='蜜橙' and cup['mods']==['少冰'],cup
+  rig.click('.stall-serve[data-drink="3"]')
   page.wait_for_selector('.stall-receipt')
   shot('paid')
   d=rig.state()
-  assert d['sales']==d['newSales']==d['customSales']==1 and d['drinks']['果汁']==0,d
+  assert d['sales']==d['newSales']==d['customSales']==d['salesS']==1 and d['drinks']['果汁']==0,d
   assert not rig.errors,rig.errors
   print('Window order reloaded, fulfilled and paid.',flush=True)
  except Exception:
   print(page.locator('body').inner_text()[-1000:],flush=True)
-  page.screenshot(path=rig.art/'brew-rv-error.jpg')
+  if 'shots' in sys.argv:page.screenshot(path=rig.art/'brew-rv-error.jpg')
   raise
  finally:rig.browser.close();rig.pw.stop()
 
@@ -75,40 +93,50 @@ if 'full' in sys.argv:
  sys.exit(0)
 entry="""
 import {drinks} from './src/drinks.js'
-import {book,learnRecipes,availableDrinks,takeDrink,salePrice,peekDrink} from './src/recipes.js'
-import {instrument,judge,grades,level,elapsedAt,progressAt,quality,portions} from './src/brewRules.js'
-import {group} from './src/studio.js'
+import {book,learnRecipes,availableDrinks,takeDrink,peekDrink} from './src/recipes.js'
+import {instrument,judge,elapsedAt,progressAt,quality} from './src/brewRules.js'
 import * as T from 'three'
 let t=0
 const epoch=performance.now()
 Object.defineProperty(performance,'now',{value:()=>epoch+t})
 const rv=new T.Group()
 const refs={}
-const data={chapter:0,events:[],drinks:{},orchardFruits:['蜜橙']}
-const dialog=document.getElementById('trail')
+const data={chapter:0,events:[],upgrades:{},drinks:{},orchardFruits:['蜜橙']}
+const state={camMode:'sit'}
 let snapshot
-function menu(title,desc,actions,build){
- dialog.replaceChildren()
- build(dialog)
- if(!dialog.open)dialog.showModal()
-}
 function save(){snapshot=JSON.stringify(data)}
-let kitchen
+const kitchen=drinks({rv,refs,save,data,state,posture:mode=>state.camMode=mode,
+ toast:()=>{},event:e=>data.events.push(e)})
+function show(){kitchen.open();kitchen.update()}
 function load(){
- if(kitchen)kitchen.reset()
- if(snapshot)Object.assign(data,JSON.parse(snapshot))
- kitchen=drinks({rv,refs,menu,save,data,event:e=>data.events.push(e)})
- kitchen.open()
+ // Read the last persisted checkpoint before leave() makes its own save.
+ const restored=JSON.parse(snapshot)
+ kitchen.reset()
+ for(const key of Object.keys(data))delete data[key]
+ Object.assign(data,restored)
+ show()
 }
-function goTo(v){t+=v}
-load()
-Object.assign(window,{book,data,refs,goTo,save,load,learnRecipes,availableDrinks,takeDrink,salePrice,peekDrink,
- instrument,judge,level,elapsedAt,progressAt,quality,portions})
+function goTo(v){t+=v;kitchen.update()}
+function action(){
+ const s=data.brew.stages[data.brew.active]
+ return s?.actions[s.step]
+}
+function remaining(){
+ const s=data.brew.stages[data.brew.active]
+ const m=instrument(action(),data.brew.active,s,data)
+ const band=document.querySelector('.brew-gauge .sweet').style
+ const center=parseFloat(band.left)/100+parseFloat(band.width)/200
+ return 1000*(elapsedAt(m,center)-elapsedAt(m,s.progress))
+}
+Object.assign(window,{book,data,refs,goTo,save,load,show,action,remaining,learnRecipes,
+ availableDrinks,takeDrink,peekDrink,instrument,judge,elapsedAt,progressAt,quality})
+show()
 """
 with TemporaryDirectory() as tmp,sync_playwright() as driver:
  path=Path(tmp)
- subprocess.run([str(game/'node_modules/.bin/esbuild.cmd'),'--bundle','--loader=js','--format=iife','--outfile='+str(path/'kit.js'),'--define:import.meta.env.BASE_URL="/"'],input=entry,cwd=game,check=True,encoding='utf8')
- (path/'index.html').write_text('<!doctype html><meta charset="utf-8"><link rel=stylesheet href=kit.css><dialog id=trail></dialog><script src=kit.js></script>',encoding='utf8')
+ esbuild=game/'node_modules/.bin'/('esbuild.cmd' if os.name=='nt' else 'esbuild')
+ subprocess.run([str(esbuild),'--bundle','--loader=js','--format=iife','--outfile='+str(path/'kit.js'),'--define:import.meta.env.BASE_URL="/"'],input=entry,cwd=game,check=True,encoding='utf8')
+ (path/'index.html').write_text('<!doctype html><meta charset="utf-8"><link rel=stylesheet href=kit.css><body><script src=kit.js></script>',encoding='utf8')
  browser=driver.chromium.launch(channel='chrome',headless=True,args=['--enable-unsafe-swiftshader'])
  page=browser.new_page(viewport={'width':1280,'height':720})
  errors=[]
@@ -122,65 +150,76 @@ with TemporaryDirectory() as tmp,sync_playwright() as driver:
   if 'shots' in sys.argv:page.screenshot(path=root/'checks'/('brew-'+fn+'.jpg'),quality=91)
  def pick(k):page.locator('.brew-pick[aria-label="'+k+'"]').click()
  def click(sel='.brew-advance'):page.locator(sel).click()
- def op():return page.locator('.brew-guidance').inner_text()
- def swipe():
-  rect=page.locator('.brew-view').bounding_box()
-  x=rect['x']+rect['width']/2
-  page.mouse.move(x,rect['y']+20)
+ def op():return page.locator('.brew-copy').inner_text()
+ def tick(ms):ev('ms=>goTo(ms)',ms)
+ def pointer_down():
+  rect=page.locator('.brew-advance').bounding_box()
+  x,y=rect['x']+rect['width']/2,rect['y']+rect['height']/2
+  page.mouse.move(x,y)
   page.mouse.down()
-  page.mouse.move(x,rect['y']+rect['height']-20,steps=6)
+  return x,y
+ def swipe():
+  # The advance control owns pointer capture during a drag off the button.
+  x,y=pointer_down()
+  page.mouse.move(x,y-100,steps=5)
   page.mouse.up()
- def run(name,grade='S'):
-  for step in range(22):
-   label=op()
-   print(name,label.split('\n')[0],flush=True)
-   if '级 ·' in label:break
-   if '这一杯重来' in label:raise Exception(label)
-   if '上次做' in label:click();continue
-   if '气泡' in label and '斜握' in label:click('.brew-action')
-   if '闷蒸' in label or '冰镇果汁' in label:
-    click();ev('goTo(3100)');page.wait_for_function('!document.querySelector(".brew-advance").disabled');continue
-   if page.locator('.brew-gauge').is_visible():
-    ev("""()=>{
-     const q=k=>document.querySelector(k)
-     const action=book[data.brew.active].steps[data.brew.stages[data.brew.active].step]
-     const button=q('.brew-advance')
-     let band=q('.brew-gauge .sweet').style
-     const start=parseFloat(band.left)/100-.05
-     const center=parseFloat(band.left)/100+parseFloat(band.width)/200
-     const duration={load:2.9,grind:2.8,press:2.6,heat:3.6,brew:3,serve:3.3,tamp:2.7,extract:4.2,milk:2.8,steam:3.5,soda:3.6,art:2.8,layer:3.1}
-     if(data.brew.active==='手冲咖啡')duration.heat=3.7
-     if(data.upgrades?.tea>=2)duration.press*=.78
-     if(data.upgrades?.scale)for(const k of ['load','serve','milk','brew'])duration[k]*=1.2
-     const target=(start*.79+(center-start)/(1-start)*(1-start*.79))*duration[action]*1000
-     button.click()
-     if(action==='steam'){
-      goTo(target*.5);q('.brew-action').click()
-      goTo(target*.5)
-     }else goTo(target)
-    }""")
-    page.wait_for_function("document.querySelector('.brew-meter').classList.contains('green')")
-    if '萃取' in label or '烧水' in label or '装杯' in label:shot(name+'-'+str(step))
+ def timed():
+  action=ev('action()')
+  ms=ev('remaining()')
+  assert ms>0,(action,ms,op())
+  if action=='soda':click('.brew-tilt')
+  click()
+  if action=='steam':
+   tick(ms/2)
+   click('.brew-depth')
+   tick(ms/2)
+  else:tick(ms)
+  assert page.locator('.brew-meter.green').is_visible(),(action,op())
+  click()
+ def run(name,grade='S',store=True):
+  previous=ev('n=>data.drinks[n]||0',name)
+  for step in range(30):
+   if ev('!!data.brew.pending'):break
+   assert not ev('data.brew.spill'),op()
+   action=ev('action()')
+   assert action,op()
+   if '冲净器具' in op():
+    click();tick(1700)
+   elif page.locator('.brew-gauge').is_visible():
+    if action in ('extract','heat','serve'):shot(name+'-'+str(step))
+    timed()
+   else:
     click()
-   else:click()
-  assert grade+' 级' in op(),op()
-  assert ev('n=>peekDrink(data,n).grade',name)==grade
+    if action in ('bloom','chill'):
+     tick(2900)
+     assert ev('action()')==action and page.locator('.brew-advance').is_disabled()
+     tick(200)
+    else:tick(1700)
+  pending=ev('data.brew.pending')
+  assert pending and pending['name']==name and pending['cup']['grade']==grade,(pending,op())
+  assert grade+' 级' in op() and '这一杯做好了' in op(),op()
+  assert ev('n=>data.drinks[n]||0',name)==previous
   shot(name+'-ready')
-  click('.brew-link')
+  click('.brew-stock' if store else '.brew-advance')
+  assert not ev('data.brew.pending') and not page.locator('.brew-work').is_visible()
+  assert ev('n=>data.drinks[n]||0',name)==previous+int(store)
+  if store:assert ev('n=>peekDrink(data,n)',name)==pending['cup']
+  print(name,grade,'stored' if store else 'sipped',flush=True)
+  ev('show()')
  try:
   checks=ev("""()=>{
    const grade=(action,k,nums,relaxed=false)=>{
-    const meter=instrument(action,k,{mods:[]},{relaxed})
+    const meter=instrument(action,k,{mods:[]},{chapter:1,relaxed})
     return nums.map(n=>judge(meter,n).grade).join('')
    }
-   const inverse=Object.entries(book).every(([name,recipe])=>recipe.steps.every(action=>{
-    const m=instrument(action,name,{mods:[]},data)
+   const inverse=[0,4].every(chapter=>Object.entries(book).every(([name,recipe])=>recipe.steps.every(action=>{
+    const m=instrument(action,name,{mods:[]},{chapter})
     if(!m)return true
     for(let i=0;i<=100;i++){
      if(Math.abs(progressAt(m,elapsedAt(m,i/100))-i/100)>1e-5)return false
     }
     return true
-   }))
+   })))
    return [
     grade('heat','手冲咖啡',[85,86,90,93,96,99,100]),
     grade('heat','花茶',[78,79,83,87,91,96,97]),
@@ -197,28 +236,54 @@ with TemporaryDirectory() as tmp,sync_playwright() as driver:
   assert ev('availableDrinks(data).length')==1
   shot('0')
   pick('手冲咖啡')
-  assert page.locator('.brew-tab.done').count()==0
-  click();ev('goTo(400)');click()
-  assert '摇磨' in op()
+  assert not page.locator('dialog[open]').count()
+  assert ev('action()')=='load'
+  # A short press is resumable in chapter 1. Release from a real pointer hold.
+  pointer_down();tick(400);page.mouse.up()
+  assert '继续' in op() and ev('data.brew.stages.手冲咖啡.progress')>0
+  timed()
+  assert ev('action()')=='grind'
   ev('load()')
-  assert '摇磨' in op()
-  ev('goTo(4200)')
-  click();ev('goTo(3200)');page.wait_for_function('document.querySelector(".brew-guidance").innerText.includes("接水")')
-  click();click();ev('goTo(4900)')
-  page.wait_for_function('document.querySelector(".brew-guidance").innerText.includes("重来")')
+  assert ev('action()')=='grind'
+  timed()
+  assert ev('action()')=='water'
+  click();tick(1700)
+  assert ev('action()')=='heat'
+  click();tick(7000)
+  assert ev('data.brew.spill.name')=='手冲咖啡' and '扑锅' in op(),op()
   shot('mistake')
   ev('load()')
-  for i in range(3):click()
+  for i,title in enumerate(['倒进废水槽','冲洗器具','擦干台面']):
+   assert ev('data.brew.spill.step')==i and title in op(),op()
+   click();tick(1000)
+  assert ev('!data.brew.spill && action()==="load"')
   run('手冲咖啡')
-  assert ev('data.drinks.手冲咖啡')==1
+  assert ev('data.drinks.手冲咖啡===1 && !data.mugMemory')
+  pick('手冲咖啡')
+  timed();timed();click();tick(1700)
+  assert ev('action()')=='heat'
+  click();click('.brew-parallel');tick(950)
+  assert ev('data.brew.stages.手冲咖啡.prepped') and '已装粉' in op()
+  tick(ev('remaining()'))
+  click()
+  assert ev('action()')=='bloom'
+  run('手冲咖啡',store=False)
+  assert ev('data.drinks.手冲咖啡===1 && data.mugDrink==="手冲咖啡"')
   assert ev("data.mugMemory&&data.events.filter(q=>q.includes('旧杯子')).length===1")
-  ev("data.upgrades={coffee:3,sink:true,scale:true,tea:2,ice:true};data.chapter=4;for(let i=0;i<5;i++)learnRecipes(data,i);save();load()")
+  ev("""()=>{
+   data.upgrades={coffee:3,sink:true,scale:true,tea:2,ice:true}
+   data.chapter=4
+   data.archives={0:{met:true,clerkMet:true}}
+   for(let i=0;i<5;i++)learnRecipes(data,i)
+   save();load()
+  }""")
   assert ev('availableDrinks(data).length')==11
   shot('menu')
   for name in ev('availableDrinks(data).slice(1)'):
    pick(name)
    if name=='果汁':
-    click()
+    assert '冲净器具' in op()
+    click();tick(1700)
     page.locator('[aria-label=鲜果]').select_option(label='蜜橙')
     page.locator('[aria-label=标准甜]').select_option(label='去糖')
    run(name)
@@ -226,7 +291,7 @@ with TemporaryDirectory() as tmp,sync_playwright() as driver:
   assert not ev('data.orchardFruits.length')
   assert ev('takeDrink(data,"果汁").fruit')=='蜜橙'
   assert ev('takeDrink(data,"果汁")')==None
-  # Initialize precisely at the ice step, then exercise real pointer swipes and reload.
+  # An old save without action names must resume on the original ice step.
   ev("""()=>{
    data.brew={active:'柠檬汽水',stages:{柠檬汽水:{step:3,progress:0,marks:[],mods:['多冰','多糖'],readings:{}}}}
    save();load()
@@ -240,21 +305,21 @@ with TemporaryDirectory() as tmp,sync_playwright() as driver:
   assert '糖浆' in op()
   for i in range(3):swipe()
   assert '斜握瓶身' in op()
-  click();ev('goTo(3000)')
-  page.wait_for_function('document.querySelector(".brew-guidance").innerText.includes("重来")')
+  click();tick(3000)
+  assert ev('data.brew.spill.name')=='柠檬汽水' and '高压冲净' in op(),op()
   assert ev('data.drinks.柠檬汽水')==1
-  click()
+  click();tick(1700)
   assert '切果' in op()
   ev("""()=>{
    Object.assign(data.brew.stages.柠檬汽水,{step:3,mods:['去冰','去糖']});save();load()
   }""")
-  assert page.locator('.brew-advance').inner_text()=='去冰'
-  assert not page.locator('.brew-action').count()
+  assert page.locator('.brew-advance').inner_text()=='不加冰'
+  assert not page.locator('.brew-tilt').count()
   click()
-  assert page.locator('.brew-advance').inner_text()=='仅加海盐'
+  assert page.locator('.brew-advance').inner_text()=='不加糖'
   click()
   assert '斜握瓶身' in op()
-  click('.brew-action');click();ev('goTo(430)')
+  click('.brew-tilt');click();tick(430)
   page.wait_for_function("data.brew.stages.柠檬汽水.progress>0")
   before=ev("""()=>{
    Object.defineProperty(document,'hidden',{configurable:true,value:true})

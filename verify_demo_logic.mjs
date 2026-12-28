@@ -5,6 +5,7 @@ import {registerHooks} from 'node:module'
 import {chapterSummary,payload,validCaption} from './game/src/postscript.js'
 import {enterChapter,progress,restore,snapshot,quietAvailable,leaveQuietly,routeOpen} from './game/src/progress.js'
 import {regions} from './game/src/regions.js'
+import {availableDrinks,mastered} from './game/src/recipes.js'
 
 // Resolve the same extensionless imports as Vite. No rendering is needed to
 // exercise townLife.interact, so omit the stylesheet side effects.
@@ -142,13 +143,91 @@ test('a sale is not a handicraft and a delegated ribbon stays delegated',()=>{
  assert.match(chapterSummary(d).body,/请朵央代做了手编织带/)
 })
 
-function greet(d){
+function greet(d,site=4){
  let line
  const life=townLife({data:d,menu:(_,s)=>line=s,region:()=>regions[d.chapter],
   left:()=>[],event:t=>d.events.push(t),save:()=>{}})
- life.interact(4)
+ life.interact(site)
  return line
 }
+test('each pasture host teaches just their recipe in either order',()=>{
+ for(const first of [4,9]){
+  const d=restore({started:true,station:1,visit:1,sales:2,salesS:2,decor:['0-shell']})
+  const expected=first===4?'花茶':'牧场鲜奶拿铁'
+  const line=greet(d,first)
+  assert.match(line,first===4?/舒缓花茶已收入菜单/:/牧场鲜奶拿铁已收入菜单（添置咖啡机 Lv\.2 即可制作）/)
+  assert.doesNotMatch(line,first===4?/拿铁/:/花茶/)
+  assert.doesNotMatch(greet(d,first),/已收入菜单/)
+  progress(d)
+  const resumed=reload(d)
+  assert.deepEqual(resumed.recipes,[expected])
+  assert.equal(mastered(resumed),false)
+  assert.equal(resumed.stars[0],first===4?1:0)
+  assert.match(greet(resumed,first===4?9:4),/已收入菜单/)
+  progress(resumed)
+  assert.equal(mastered(resumed),true)
+  assert.equal(resumed.stars[0],2)
+  assert.deepEqual(availableDrinks(resumed),['手冲咖啡','花茶'])
+  resumed.upgrades.coffee=2
+  assert.deepEqual(availableDrinks(resumed),['手冲咖啡','花茶','牧场鲜奶拿铁'])
+ }
+})
+test('the pasture three-star fixture needs both meetings, with or without an existing menu',()=>{
+ const earned={started:true,station:2,km:800,sales:2,salesS:2,met:true,
+  made:'手编织带',decor:['0-shell'],found:Object.fromEntries(Array.from({length:6},(_,i)=>[i,'散步']))}
+ const old=restore({...earned,recipes:['花茶','牧场鲜奶拿铁']})
+ progress(old)
+ assert.deepEqual(old.recipes,['花茶','牧场鲜奶拿铁'])
+ assert.equal(old.stars[0],1)
+ greet(old,9)
+ progress(old)
+ assert.deepEqual([old.stars[0],old.coins],[3,100])
+ const d=restore({...earned,clerkMet:true})
+ progress(d)
+ const after=reload(d)
+ progress(after)
+ assert.deepEqual([after.stars[0],after.coins],[3,100])
+})
+test('old saves keep recorded menus and recover missing recipes from the correct town',()=>{
+ assert.deepEqual(restore({met:true}).recipes,['花茶'])
+ assert.deepEqual(restore({clerkMet:true}).recipes,['牧场鲜奶拿铁'])
+ const old=restore({met:true,recipes:['果汁']})
+ assert.deepEqual(old.recipes,['果汁'])
+ assert.match(greet(old),/舒缓花茶已收入菜单/)
+ assert.deepEqual(old.recipes,['果汁','花茶'])
+ assert.deepEqual(restore({chapter:1,archives:{0:{clerkMet:true}}}).recipes,['牧场鲜奶拿铁'])
+ assert.deepEqual(restore({chapter:1,met:true}).recipes,['果汁','焦香麦茶'])
+ assert.deepEqual(restore({townMemory:{pickedBefore:true}}).recipes,['果汁'])
+ assert.deepEqual(restore({orchardFruits:['红苹果']}).recipes,['果汁'])
+})
+test('the first actual apple click unlocks juice, even before either host is met',()=>{
+ const d=restore({started:true,station:1,visit:1})
+ const nodes=[]
+ const previous=globalThis.document
+ globalThis.document={createElement(){
+  const el={append(){},style:{},classList:{add(){}},setAttribute(){}}
+  nodes.push(el)
+  return el
+ }}
+ try{
+  const life=townLife({data:d,region:()=>regions[0],audio:{playSfx(){}},save:()=>{},
+   event:t=>d.events.push(t),menu:(_title,_text,_choices,draw)=>draw({append(){}})})
+  life.interact(15)
+  assert.deepEqual(availableDrinks(d),['手冲咖啡'])
+  const apples=nodes.filter(el=>el.className==='sw-fruit')
+  apples[0].onclick()
+  assert.deepEqual(availableDrinks(d),['手冲咖啡','果汁'])
+  assert.match(nodes.find(el=>el.className==='sw-note').textContent,/鲜榨果汁已收入菜单/)
+  apples[0].onclick()
+  apples[1].onclick()
+  assert.deepEqual(d.orchardFruits,['红苹果','红苹果'])
+  assert.deepEqual(reload(d).recipes,['果汁'])
+  assert.equal(mastered(d),false)
+ }finally{
+  if(previous===undefined)delete globalThis.document
+  else globalThis.document=previous
+ }
+})
 test('only a real return with a player craft recalls the chosen colours',()=>{
  const r=regions[0]
  const d=restore({started:true,station:1,visit:1})

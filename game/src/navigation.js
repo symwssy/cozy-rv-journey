@@ -11,6 +11,8 @@ export function navigation({canvas,camera,state,postures,story,features,actions,
   }
   const targetRotation=new T.Quaternion(), base=new T.Euler(0,0,0,'YXZ')
   let drag=null,phase=0
+  const atBench=()=>trip.selling||trip.kitchen?.active
+  canvas.style.touchAction='none'
   function reset(place){
     keys.clear()
     drag=null
@@ -49,7 +51,7 @@ export function navigation({canvas,camera,state,postures,story,features,actions,
     }
     const pos=(walking?walker:pose.pos).clone()
     pos.y+=bob+(moving?Math.sin(phase)*.018:0)
-    camera.position.lerp(pos,1-Math.exp(-dt*(walking?15:6)))
+    camera.position.lerp(pos,1-Math.exp(-dt*(walking?15:atBench()?12:6)))
     camera.quaternion.slerp(targetRotation,1-Math.exp(-dt*13))
     camera.fov=damp(camera.fov,T.MathUtils.clamp((place?64:pose.fov)+state.targetFovOffset,19,88),7)
     // Keep the object in the unobscured portion of a close-up, on phones too.
@@ -86,22 +88,33 @@ export function navigation({canvas,camera,state,postures,story,features,actions,
     if(state.manual&&trip.intro)return
     const id=hit(x,y)
     if(!id)return
+    if(atBench()&&!/^(brew|stall)/.test(id))return
     if(state.manual&&id!=='drive')return
     if(story.place)story.act(id)
     else trigger(id,x,y)
   }
   canvas.addEventListener('pointerdown',e=>{
-    if(e.button!==0||story.modal())return
+    if(e.button!==0||!e.isPrimary||story.modal())return
     canvas.setPointerCapture(e.pointerId)
-    drag={x:e.clientX,y:e.clientY,moved:0}
     hint.classList.add('hidden')
+    if(atBench()&&state.zenMode)return
+    const x=e.clientX,y=e.clientY
+    if(trip.kitchen?.active){
+      drag={id:e.pointerId,kind:'brew'}
+      trip.kitchen.pointer(e,hit(x,y),camera)
+      return
+    }
+    drag={id:e.pointerId,x,y,moved:0,kind:trip.selling&&trip.counter.dragStart(x,y,camera)?'cup':'view'}
   })
   canvas.addEventListener('pointermove',e=>{
     const x=e.clientX,y=e.clientY
     if(drag){
+      if(drag.id!==e.pointerId||drag.kind==='brew')return
+      if(drag.kind==='cup')return trip.counter.dragMove(x,y,camera)
       const dx=x-drag.x,dy=y-drag.y
       drag.moved+=Math.hypot(dx,dy)
       drag.x=x;drag.y=y
+      if(atBench())return
       state.targetYaw-=dx*.0043
       state.targetPitch-=dy*.0036
       return
@@ -109,26 +122,49 @@ export function navigation({canvas,camera,state,postures,story,features,actions,
     if(state.zenMode||story.modal()||state.manual)return
     const id=hit(x,y)
     canvas.style.cursor=id?'pointer':'grab'
-    hint.classList.toggle('hidden',!id)
-    if(!id)return
+    hint.classList.toggle('hidden',!id||atBench())
+    if(!id||atBench())return
     hint.textContent=actions[id]||"互动"
     hint.style.left=T.MathUtils.clamp(x,92,innerWidth-92)+'px'
     hint.style.top=Math.max(50,y)+'px'
   })
   canvas.addEventListener('pointerup',e=>{
-    if(drag&&drag.moved<7)interact(e.clientX,e.clientY)
+    if(!drag||drag.id!==e.pointerId)return
+    if(drag.kind==='brew')trip.kitchen.up(e.pointerId)
+    else if(drag.kind==='cup')trip.counter.dragEnd(e.clientX,e.clientY,camera,false)
+    else if(drag.moved<7)interact(e.clientX,e.clientY)
     drag=null
   })
-  canvas.addEventListener('pointercancel',()=>drag=null)
+  function cancelDrag(){
+    if(drag?.kind==='cup')trip.counter.dragEnd(0,0,camera,true)
+    if(drag?.kind==='brew')trip.kitchen.pause()
+    drag=null
+  }
+  canvas.addEventListener('pointercancel',cancelDrag)
+  canvas.addEventListener('lostpointercapture',cancelDrag)
   canvas.addEventListener('pointerleave',()=>hint.classList.add('hidden'))
   canvas.addEventListener('wheel',e=>{
     e.preventDefault()
+    if(atBench())return
     state.targetFovOffset=T.MathUtils.clamp(state.targetFovOffset+e.deltaY*.019,-24,20)
   },{passive:false})
-  window.addEventListener('blur',()=>{keys.clear();drag=null})
-  window.addEventListener('keyup',e=>keys.delete(e.code))
+  window.addEventListener('blur',()=>{keys.clear();cancelDrag()})
+  window.addEventListener('keyup',e=>{
+    keys.delete(e.code)
+    if(trip.kitchen?.active)trip.kitchen.up(e.code)
+  })
   window.addEventListener('keydown',e=>{
     if(story.modal()||e.ctrlKey||e.metaKey||e.altKey)return
+    if(atBench()){
+      if(e.target.matches?.('select,input')&&e.code!=='Escape')return
+      if(['Space','ArrowUp','Tab','Escape','KeyE','KeyQ'].includes(e.code))e.preventDefault()
+      if(e.repeat)return
+      if(e.code==='KeyH'||state.zenMode&&e.code==='Escape'){cancelDrag();zen();return}
+      if(state.zenMode)return
+      if(e.code==='KeyP'||e.code==='KeyC')return capture()
+      if(trip.kitchen.active)return trip.kitchen.key(e.code)
+      return trip.counter.key(e.code)
+    }
     if(e.code==='Space'&&!story.place)e.preventDefault()
     if(e.repeat)return
     if(e.code==='Escape'&&features.activePanel)return

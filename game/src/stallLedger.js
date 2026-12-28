@@ -1,5 +1,5 @@
 import {regions} from './regions.js'
-import {book,availableDrinks,availableMods,hot,peekDrink,takeDrink,salePrice} from './recipes.js'
+import {book,recipeFor,availableDrinks,availableMods,hot,peekDrink,takeDrink,salePrice} from './recipes.js'
 
 const gifts=['牧场奶糖','烘麦小饼','海盐太妃糖','玫瑰花酱','松子酥']
 const hostNotes=[
@@ -26,8 +26,8 @@ export function ledger(d){
 }
 
 export function capacity(d){
- // Even a fully upgraded truck has a quiet first morning.
- return Math.min(d.upgrades?.bar||1,[1,2,2,3,3][d.chapter])
+ if(d.chapter===0&&!d.sales)return 1
+ return Math.min(d.upgrades?.bar||1,[3,2,2,3,3][d.chapter])
 }
 
 function residents(ch){
@@ -41,9 +41,27 @@ function residents(ch){
 }
 const passer=['mirror','年轻旅人','辞职的时候，大家都问我以后要去哪儿。我还没想好。','我以为今天会一个人开很久。谢谢你把窗推开了。']
 
+const pastureFavorites={
+ shepherd:['花茶','牧场鲜奶拿铁','手冲咖啡'],
+ shopkeeper:['牧场鲜奶拿铁','手冲咖啡','花茶'],
+ postman:['果汁','手冲咖啡','花茶'],
+ elder:['果汁','花茶','手冲咖啡']
+}
+function pastureRequest(d,role,available){
+ if(!d.sales)return {preference:'手冲咖啡',mods:[],first:true}
+ // Reserve a new drink on arrival so simultaneous tickets introduce it only once.
+ // An equipment-locked recipe stays eligible until it can actually be prepared.
+ const introduced=ledger(d).pastureSpecials??=[]
+ const special=d.recipes?.find(n=>['花茶','牧场鲜奶拿铁','果汁'].includes(n)&&available.includes(n)&&!introduced.includes(n))
+ if(special)introduced.push(special)
+ const preference=special||pastureFavorites[role].find(n=>available.includes(n))
+ return {preference,mods:[],first:false}
+}
+
 function request(d,role,last,round){
  const ch=d.chapter
  const available=availableDrinks(d)
+ if(ch===0)return pastureRequest(d,role,available)
  const local=available.filter(n=>book[n].chapter===ch)
  const priority={
   postman:['柠檬汽水','海风气泡美式','果汁'],
@@ -51,8 +69,7 @@ function request(d,role,last,round){
   shop:['牧场鲜奶拿铁','手冲咖啡']
  }
  let preference='手冲咖啡'
- const first=ch===0&&!d.sales
- if(!first&&role!=='mirror'){
+ if(role!=='mirror'){
   const fav=priority[role.startsWith('shopkeeper')?'shop':role]||local
   const options=fav.filter(n=>available.includes(n))
   // Let the first sale in a new town introduce its freshly learned recipe.
@@ -68,22 +85,23 @@ function request(d,role,last,round){
   if(other.length)mods.push(other.includes(order)?order:other[round%other.length])
   if((ch>=3||!other.length)&&sweets.length)mods.push(role==='elder'?'去糖':sweets[round%sweets.length])
  }
- return {preference,mods,first}
+ return {preference,mods,first:false}
 }
 
 // Generate from this town's cursor, never from a role's history in a different
 // town. A pending story visitor always returns on reopening the window.
 export function ticket(d,occupied,invite=true){
- const ch=d.chapter,b=ledger(d),start=b.nextByTown[ch]||0
+ const ch=d.chapter,b=ledger(d),first=ch===0&&!d.sales
  const list=residents(ch)
  const mirror=ch===4&&!d.mirrorServed&&invite&&!occupied.includes('mirror')
- let index=start
- while(occupied.includes(list[index%list.length][0]))index++
+ let index=first?0:b.nextByTown[ch]||0
+ while(!first&&occupied.includes(list[index%list.length][0]))index++
  const [role,name,line,story]=mirror?passer:list[index%list.length]
  const key=regions[ch].town+'·'+role
  const last=b.regulars[key]
  const friend=['elder','postman'].includes(role)?regions[ch].town+name:name
- return {role,name,line,story,key,friend,last,ch,mirror,...request(d,role,last,Math.floor(index/list.length))}
+ const order=request(d,role,last,Math.floor(index/list.length))
+ return {role,name,line,story,key,friend,last,ch,mirror,...order,preferenceTitle:recipeFor(d,order.preference).title}
 }
 
 export function quote(d,person,name){
@@ -92,10 +110,10 @@ export function quote(d,person,name){
  if(!cup)return null
  const match=person.preference===name&&person.mods.every(tag=>cup.mods?.includes(tag))
  const grade=cup.grade||'A'
- const price=salePrice(d,name,grade)
+ const price=salePrice(d,name,grade,cup)
  const tip=match&&grade!=='B'?2+person.mods.length+(grade==='S'?2:0):0
- const gift=grade==='S'||match?gifts[d.chapter]:null
- return {grade,price,tip,gift,total:price+tip,match,reason:cup.reason}
+ const gift=grade==='S'||match&&(d.chapter!==0||grade!=='B')?gifts[d.chapter]:null
+ return {grade,price,tip,gift,total:price+tip,match,reason:cup.reason,title:recipeFor(d,name,cup).title}
 }
 
 export function sell(d,person,name){
@@ -122,19 +140,19 @@ export function sell(d,person,name){
   d.friendship??={}
   d.friendship[person.friend]=(d.friendship[person.friend]||0)+1
  }
- b.regulars[person.key]={drink:name,visits:(person.last?.visits||0)+1}
+ b.regulars[person.key]={drink:name,title:bill.title,visits:(person.last?.visits||0)+1}
  b.orders++
- if(!person.mirror)b.nextByTown[ch]=(b.nextByTown[ch]||0)+1
+ if(!person.mirror)b.nextByTown[ch]=person.first?1:(b.nextByTown[ch]||0)+1
  const gift=gifts?'，'+person.name+'回赠了'+(gifts===2?'两份':'一份')+bill.gift:''
- return '在'+regions[ch].town+'第'+d.sales+'次出杯，我亲手做了一杯'+book[name].title+'，从房车窗边递给'+person.name+gift
+ return '在'+regions[ch].town+'第'+d.sales+'次出杯，我亲手做了一杯'+bill.title+'，从房车窗边递给'+person.name+gift
 }
 
 export function dialogue(person,level){
  const {bill,drink,name,preference,last,line,mods,mirror}=person
  if(!drink){
   if(mirror)return '衬衫领口皱着。年轻人捏着车钥匙，低声说：“'+line+'有黑咖啡吗？别的热饮也行。”'
-  const intro=last?'上回那杯'+(book[last.drink]?.title||last.drink)+'，我还记得。':line
-  return '“'+intro+'能来杯'+book[preference].title+(mods.length?'，'+mods.join('、'):'')+'吗？”'
+  const intro=last?'上回那杯'+(last.title||recipeFor({chapter:person.ch},last.drink,last)?.title||last.drink)+'，我还记得。':line
+  return '“'+intro+'能来杯'+(person.preferenceTitle||book[preference].title)+(mods.length?'，'+mods.join('、'):'')+'吗？”'
  }
  if(mirror)return '我擦干杯底，讲起刚出隧道时的雪山，车窗边的麦浪，还有把袖子吹得鼓起来的海风。\n年轻人慢慢松开手里的钥匙，抬头笑了。“'+person.story+'”'
  if(person.beat){

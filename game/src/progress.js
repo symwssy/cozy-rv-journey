@@ -1,6 +1,6 @@
 import {chapterSummary} from './postscript.js'
 import {regions} from './regions.js'
-import {learnRecipes,mastered,hot} from './recipes.js'
+import {learnRecipe,learnRecipes,mastered,hot} from './recipes.js'
 
 export const periods=['清晨','午后','黄昏','夜晚']
 export const moods=['雨夜','初见天光','手心回暖','吹风透气','眼中有光','元气归家']
@@ -71,8 +71,11 @@ export function restore(saved={}){
  // Keep previously bound volumes and road progress unlocked on legacy saves.
  for(let i=0;i<5;i++){
   if(!saved.stars&&!quietPass(d,i)&&(chapterPage(d,i)>=0||i<d.chapter))d.stars[i]=1
-  if(chapters(d,i)?.met||chapters(d,i)?.clerkMet)learnRecipes(d,i)
+  const town=chapters(d,i)
+  if((i>0||!Array.isArray(saved.recipes))&&(town?.met||town?.clerkMet))learnRecipes(d,i)
  }
+ const pasture=chapters(d,0)
+ if(pasture?.townMemory?.pickedBefore||pasture?.harvested||d.orchardFruits?.includes('红苹果'))learnRecipe(d,'果汁')
  // Saves from the original tutorial counted the city viaduct as pasture mileage.
  if(!d.started)d.hudVersion=1
  if(!d.cruise){
@@ -114,7 +117,8 @@ export const reward=(n,i)=>[40+n*20,[60,80,100,120,150][n],0][i]
 export const met=checks=>checks.every(([ok])=>ok)
 export function progress(d){
  const notices=[]
- if(d.met||d.clerkMet){
+ // In the pasture the two hosts teach separate recipes during their own introductions.
+ if(d.chapter>0&&(d.met||d.clerkMet)){
   const names=learnRecipes(d)
   if(names.length){
    const line='在'+regions[d.chapter].town+'学会了'+names.join('和')

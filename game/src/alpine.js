@@ -124,6 +124,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  const endStall=()=>{if(counter?.active)counter.close()}
  function use(id){
   if(!ready)return
+  f.closePanel()
   if(id.startsWith('stall')){
    if(d.station&&!counter.active)takeOff()
    return counter.interact(id)
@@ -139,7 +140,8 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   return loading
  }
  function arrive(revisit=false){
-  s.manual=false;posture("full",true)
+  s.manual=false
+  if(!kitchen.active)posture("full",true)
   if(!revisit){s.todayKm+=400*d.leg-d.km;d.km=400*d.leg;s.fuel=d.upgrades.tires?10:0;d.station=d.leg}
   d.period=d.station===2?2:1
   d.vouchers++
@@ -474,7 +476,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   furnish=furnishings(rv,refs)
   $('stars').onclick=goals
   kitchen=drinks(context)
-  counter=stall({...context,brew:()=>kitchen.open()})
+  counter=stall({...context,brew:name=>kitchen.open(name),leaveKitchen:()=>kitchen.leave()})
   ready=true
   bar.innerHTML='<button>步行图</button><button>拍照</button><button>返回房车</button>'
   bar.firstChild.onclick=guide;bar.lastChild.onclick=home;bar.children[1].onclick=capture;bar.hidden=true
@@ -523,6 +525,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   menu('驶离城市 · 已解锁自动驾驶','我把手从方向盘上松开了。雪线那边，天蓝得像刚洗过一样。\n\n房车会自己沿公路向前开。纸箱里的三件旧物已经安放在窗边，按 Tab 可回驾驶座。',[['到窗边坐坐',()=>posture('sit',true)],['在车里走走',()=>posture('full',true)]])
  }
  return {init,route,rest,shop,goals,manual,care,succulent,mug,listen,takeOff,walk,tick,photo,interact,atlas,book,save,event,home,outside,guide,dialog,use,endStall,
+  get kitchen(){return kitchen},get counter(){return counter},
   get data(){return d},get village(){return village},get parked(){return !!d.station},get selling(){return !!counter?.active},get ending(){return d.ending},get meters(){return 1000*(d.chapter*800+d.km)},get evening(){return d.period===2},get period(){return d.period},
   get intro(){return !d.cruise},get km(){return d.cruise?d.km:d.introKm},get upgrades(){return d.upgrades},
   get nearTown(){return !d.station&&d.leg*400-d.km<=60},

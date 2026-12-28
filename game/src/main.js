@@ -45,8 +45,20 @@ const CAM_POSTURES={
  sit:shot(-.515,1.313,.007,1.43,1.212,.007,55),
  sketch:shot(.492,1.31,.065,.736,.806,.065,42),
  close:shot(1.199,1.42,.46,3,1.439,.46,48),
- sleep:shot(0,1.24,3.9,.29,1.26,-.4,67,-.036)
+ sleep:shot(0,1.24,3.9,.29,1.26,-.4,67,-.036),
+ stallLook:shot(-.19,1.57,.015,1.75,1.02,.015,58),
+ stallWork:shot(-.025,1.60,.015,.84,1.124,.015,56),
+ galleyWork:shot(-.32,1.59,-1.17,-1.1,1.048,-1.17,55)
 }
+// Preserve the physical width of the bench as the viewport narrows. Keep
+// both hands and the faucet in reach without rotating the room or the rig.
+function frameBench(){
+ const k=THREE.MathUtils.clamp((1.32-innerWidth/innerHeight)/.9,0,1)
+ CAM_POSTURES.stallLook=shot(-.19-.78*k,1.57,.015,1.75,1.02,.015,58+23*k)
+ CAM_POSTURES.stallWork=shot(-.025-.63*k,1.60+.08*k,.015,.84,1.124,.015,56+28*k)
+ CAM_POSTURES.galleyWork=shot(-.32+.66*k,1.59+.11*k,-1.17,-1.1,1.048,-1.17,55+29*k)
+}
+frameBench()
 const state = {
   day: 1,
   route: 'rainy_rest',
@@ -165,7 +177,9 @@ const actions = {
   map:'路线册 · M',camera:'拍照 · P',chime:'拨动玻璃风铃',
   lamp:'开关黄铜台灯', coffee:'手冲咖啡',
   tea:'续热茶', radio:'切换电台', chair:'坐在窗边', bed:'上床休息', plant:'照料花草',succulent:'工位上的多肉',
-  door:'房车侧门',listen:'戴上旧耳机',oldCup:'工位带来的旧马克杯',cat:'摸摸小橘猫', window:'贴窗赏景',
+  door:'房车侧门',listen:'戴上旧耳机',oldCup:'工位带来的旧马克杯',cat:'摸摸小橘猫',
+  get window(){return trip.parked&&!state.isDriving?'推窗摆摊 · F':'贴窗赏景'},
+  brewSink:'接水与清洗',brewRag:'收拾台面',
   curtain:'拉动窗帘', fairy:'开关串灯', drive:'切换手动驾驶 · Tab', moon:'开关月灯',
   craft:'咖啡与手工', journal:'翻开手账 · J', style:'改造目录 · U', packing:'收集图鉴 · B',
   rise:'起身环顾',notice:'阅读通知书', cup:'马克杯', leaves:'盆栽', phones:'耳机', badge:'工牌', carton:'抱起搬家纸箱',
@@ -186,7 +200,9 @@ function trigger3DInteraction(type, screenX, screenY) {
     case 'chime':return audio.playSfx('chime')
 
     case 'moon': state.moonOn=!state.moonOn;break;
-    case 'window': setCameraPosture('close');break;
+    case 'window':
+      if(trip.parked&&!state.isDriving)return trip.use('stall')
+      setCameraPosture('close');break;
 
     case 'drive': return trip.manual(!state.manual)
 
@@ -368,6 +384,7 @@ $('more').onclick=()=>{
  $('more').textContent=active?'收起选项':'车内选项'
 }
 document.getElementById('btn-window-open').addEventListener('click', () => {
+  if(trip.parked&&!state.isDriving&&!trip.selling)return trip.use('stall')
   trip.endStall();state.windowOpen = !state.windowOpen;
   audio.setWindowOpen(state.windowOpen);
   const b = document.getElementById('btn-window-open');
@@ -429,14 +446,17 @@ $('btn-stall').onclick=()=>trip.use('stall');
 
 function toggleZen() {
   features.closePanel();
+  trip.kitchen?.pause()
   state.zenMode = !state.zenMode;
   document.body.classList.toggle('zen-mode', state.zenMode);
   document.getElementById('zen-exit').classList.toggle('hidden', !state.zenMode);
 }
 document.getElementById('btn-zen').addEventListener('click', toggleZen);
+document.getElementById('bench-zen').addEventListener('click', toggleZen);
 document.getElementById('zen-exit').addEventListener('click', toggleZen);
 
 window.addEventListener('resize', () => {
+  frameBench()
   worldCamera.aspect = window.innerWidth / window.innerHeight;
   worldCamera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);

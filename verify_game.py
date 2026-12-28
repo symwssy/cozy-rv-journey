@@ -118,9 +118,11 @@ def tour():
  shot('13-town');click('#stopbar button:first-child');shot('14-map');read()
 def menus():
  goto('rv',station=1,km=400,ticket=True,pool=[0,2,4])
- click('#btn-stall');frames(49);shot('20-stall')
- click('#btn-stall');shot('21-orders');read();press('Escape')
- click('[data-panel=craft]');shot('22-craft');read()
+ click('#btn-stall');shot('20-stall')
+ page.wait_for_selector('.stall-brew');shot('21-orders')
+ press('Escape');click('.stall-confirm')
+ click('[data-panel=craft]');shot('22-craft')
+ assert page.locator('.brew-shelf').is_visible() and not page.locator('dialog[open]').count()
  press('Escape');click('[data-panel=journal]');shot('23-journal')
 if __name__=='__main__':
  try:

@@ -1,7 +1,7 @@
 """Isolated browser integration checks for the serving window and its till."""
 import os,sys
 import verify_game as game
-from verify_game import page, goto, state, click, choose, press, read, shot, frames
+from verify_game import page, goto, state, click, press, shot, frames
 game.dist=game.root/'game'/os.environ.get('STALL_DIST','dist')
 page.set_default_timeout(45000)
 def begin(ch,level,drinks,lots,**kw):
@@ -11,13 +11,22 @@ def begin(ch,level,drinks,lots,**kw):
       drinks=drinks,drinkLots=lots,**kw)
  click('#btn-stall')
  page.wait_for_function("()=>[...document.querySelectorAll('.stall-ticket')].length && [...document.querySelectorAll('.stall-ticket')].every(b=>!b.textContent.includes('走来'))")
+ assert not page.locator('dialog[open]').count()
+def read():
+ print(page.locator('.stall-bar').inner_text(),flush=True)
+def close():
+ click('.stall-close')
+ click('.stall-confirm')
+ page.locator('.stall-window').wait_for(state='hidden')
 def cup(grade,*mods):
  return dict(grade=grade,mods=list(mods),reason='')
 def done():
- page.wait_for_selector('#trail[open] .stall-receipt')
+ page.wait_for_selector('.stall-receipt')
  read()
 def sale(n):
- click(f'#trail [data-drink="{n}"]')
+ button=f'.stall-serve[data-drink="{n}"]'
+ if not page.locator(button).count():click('.stall-more')
+ click(button)
  done()
 def first():
  begin(0,1,{'手冲咖啡':2},{'手冲咖啡':[cup('B'),cup('S')]})
@@ -25,22 +34,30 @@ def first():
  click('.stall-ticket')
  shot('counter-order')
  read()
- choose('去做饮品')
- page.wait_for_selector('.brew-work')
- choose('返回摊位')
- btn=page.locator('#trail [data-drink="0"]')
- btn.drag_to(page.locator('.stall-tray'))
+ click('.stall-brew')
+ page.wait_for_selector('body.brewing .brew-advance')
+ assert '经典手冲咖啡' in page.locator('.brew-kicker').inner_text()
+ assert not page.locator('dialog[open]').count()
+ press('Tab')
+ page.wait_for_selector('.stall-serve[data-drink="0"]')
+ frames(18)
+ # Grab the physical cup and release over the right coaster in the 1280x720 view.
+ page.mouse.move(663,520)
+ page.mouse.down()
+ try:
+  page.mouse.move(678,370,steps=14)
+  assert page.locator('.stall-tray.over').is_visible()
+ finally:page.mouse.up()
  done()
  shot('counter-paid')
  d=state()
  assert d['sales']==d['salesS']==1 and d['coins']==34 and d['drinks']['手冲咖啡']==1
  assert d['gifts']==['牧场奶糖']
- choose('招呼下一位')
+ press('e')
  page.wait_for_function("()=>document.querySelector('.stall-ticket').textContent.includes('邮差 · 等候')")
- click('#btn-stall')
  sale(0)
  assert state()['sales']==2 and state()['salesS']==1 and state()['coins']==51
- choose('收摊')
+ close()
  frames(13)
  assert not page.locator('.stall-ticket').count()
  shot('counter-closed')
@@ -51,8 +68,8 @@ def second():
  sale(3)
  d=state()
  assert d['newSales']==d['customSales']==1 and d['coins']==31
- assert '洒出来也没关系' in page.locator('#trail').inner_text()
- choose('收摊')
+ assert '洒出来也没关系' in page.locator('.stall-bar').inner_text()
+ close()
 def third():
  begin(2,2,{'柠檬汽水':1},{'柠檬汽水':[cup('A','多冰')]})
  shot('counter-coast')
@@ -60,20 +77,20 @@ def third():
  sale(5)
  d=state()
  assert d['newSales']==d['customSales']==1 and d['coins']==56
- choose('收摊')
+ close()
 def fifth():
  begin(4,3,{'林间松子摩卡':1,'果汁':1},{'林间松子摩卡':[cup('S')]})
  shot('counter-group')
  assert page.locator('.stall-ticket').count()==3
  click('.stall-ticket')
  read()
- assert page.locator('#trail button:disabled').count()==1
- click('#trail .stall-orders button:enabled')
+ click('.stall-more')
+ assert page.locator('.stall-orders button:disabled').count()==1
+ click('.stall-orders button:enabled')
  done()
  d=state()
  assert d['mirrorServed'] and d['advancedS']==1 and d['coins']==140
  shot('counter-mirror')
- choose('合上')
  click('.stall-ticket[data-slot="2"]')
  read()
  sale(3)

@@ -17,11 +17,21 @@ def reload():
     frames(4)
 
 
-def sell():
+def sell(milestone=None, photo=None):
     page.wait_for_function("()=>document.querySelector('.stall-ticket')?.textContent.includes('等候')")
     click('.stall-ticket')
-    click('#trail [data-drink="0"]')
+    assert not dialog.count()
+    click('.stall-serve[data-drink="0"]')
+    if milestone:
+        assert milestone in page.locator('#milestone').inner_text()
+        page.screenshot(path=art/photo, quality=92)
     page.wait_for_selector('.stall-receipt')
+
+
+def close_stall():
+    click('.stall-close')
+    click('.stall-confirm')
+    page.locator('.stall-window').wait_for(state='hidden')
 
 
 def first_stop():
@@ -30,14 +40,12 @@ def first_stop():
     click('#btn-stall')
     sell()
     assert state()['coins'] == 34 and not state()['pages']
-    choose('招呼下一位')
-    sell()
+    click('.stall-next')
+    sell('自动收录', 'pasture-star.jpg')
     d = state()
     assert d['stars'][0] == 1 and d['mood'] == 2 and d['coins'] == 51 + 40
     assert len(d['pages']) == 1 and d['pages'][0]['distance'] == 400
-    assert '自动收录' in page.locator('#milestone').inner_text()
-    page.screenshot(path=art/'pasture-star.jpg', quality=92)
-    choose('收摊')
+    close_stall()
     assert '收到 51 旅币' in page.locator('#toast').inner_text()
     reload()
     assert state()['coins'] == 91
@@ -109,11 +117,9 @@ def scenic():
     click('#stopbar button:last-child')
     click('#btn-stall')
     sell()
-    choose('招呼下一位')
-    sell()
-    assert '补领' in page.locator('#milestone').inner_text()
-    page.screenshot(path=art/'pasture-return.jpg', quality=92)
-    choose('收摊')
+    click('.stall-next')
+    sell('补领', 'pasture-return.jpg')
+    close_stall()
     assert state()['coins'] == 34 + 40 and state()['stars'][0] == 1
     assert journal_entry() == entry
     press('m')

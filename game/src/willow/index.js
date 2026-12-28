@@ -271,8 +271,16 @@ function personal(p,r,m){
   object(moon,new T.CylinderGeometry(.076,.118,.076,36),m.Brass,0,.066,0)
   r.moon=object(moon,new T.SphereGeometry(.131,36,24),shine('#ffdc94'),0,.219,0)
   r.moonGlow=halo(moon,-.133,.217,0,.89)
-  const faucet=child(p,-1.403,.898,-1.664,'craft')
-  path(faucet,m.Brass,.019,[0,0,0],[0,.272,0],[.059,.374,0],[.166,.387,0],[.237,.326,0],[.237,.252,0])
+  // Clear the deep window ledge while keeping the spout above the kettle.
+  const faucet=child(p,-1.282,.898,-1.664,'brewSink')
+  object(faucet,new T.CylinderGeometry(.035,.047,.023,28),m.Brass,0,.011,0)
+  path(faucet,m.Brass,.013,[0,.018,0],[0,.261,0],[.012,.314,0],[.06,.333,0],[.108,.313,0],[.116,.261,0])
+  object(faucet,new T.CylinderGeometry(.017,.019,.022,24),m.Brass,.116,.262,0)
+  object(faucet,new T.CylinderGeometry(.014,.014,.002,24),m.Ink,.116,.251,0)
+  for(const side of [-1,1]){
+    object(faucet,new T.CylinderGeometry(.016,.023,.042,20),m.Brass,0,.021,side*.081)
+    object(faucet,new T.CylinderGeometry(.022,.019,.027,20),m.Ink,0,.052,side*.081)
+  }
   const kettle=child(p,-1.133,.926,-2.292,'tea')
   lathe(kettle,m.Lake,0,0,0,[[0,0],[.115,0],[.152,.047],[.145,.137],[.129,.175],[.083,.211],[.077,.222],[0,.222]])
   lathe(kettle,m.Brass,0,.222,0,[[0,0],[.079,0],[.071,.011],[.018,.026],[.028,.051],[0,.053]])

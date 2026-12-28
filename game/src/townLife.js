@@ -1,6 +1,6 @@
 import {points,regions} from './regions'
 import {workshop} from './workshop'
-import {book as drinks,takeDrink,townRecipes} from './recipes'
+import {book as drinks,takeDrink,peekDrink,recipeFor,learnRecipe,townRecipes} from './recipes'
 import {stories} from './neighbourStories'
 import {shortWalks} from './shortWalks'
 
@@ -25,8 +25,8 @@ export function townLife(ctx){
   const r=region(),gift=memory().given?.[host]
   if(gift)return '上回你送来的'+gift+'，我还记得。'
   const role=host===r.host?r.role:host===r.clerk?'shopkeeper'+(d.chapter?d.chapter+1:''):host==='老人'?'elder':'postman'
-  const cup=d.stallBook?.regulars?.[r.town+'·'+role]?.drink
-  if(cup)return '上回在你窗边喝的那杯'+(drinks[cup]?.title||cup)+'，我还惦记着呢。'
+  const last=d.stallBook?.regulars?.[r.town+'·'+role]
+  if(last?.drink)return '上回在你窗边喝的那杯'+(last.title||recipeFor(d,last.drink,last)?.title||last.drink)+'，我还惦记着呢。'
   return ''
  }
  function report(){
@@ -71,7 +71,7 @@ export function townLife(ctx){
    menu(host+'收下了'+item,'“'+line+'”',[['接着聊',back]])
   }
   for(const [key,n] of Object.entries(d.drinks))if(n>0){
-   const title=drinks[key]?.title||key
+   const title=recipeFor(d,key,peekDrink(d,key))?.title||key
    choices.push([title+' × '+n,()=>{if(takeDrink(d,key))sent(title)}])
   }
   for(const array of [d.gifts,d.orchardFruits||[],d.purchases,d.goods]){
@@ -139,7 +139,9 @@ export function townLife(ctx){
    memory().hostVisit=visit
    if(!intro)save()
   }
+  const taught=d.chapter===0&&learnRecipe(d,'花茶')
   if(intro){d.met=true;event('在'+r.town+'认识了'+r.host)}
+  else if(taught)event('在'+r.town+'学会了舒缓花茶')
   const s=story(),familiar=known(r.host)
   const request=[s.ask,'接着听 · '+s.title,s.check(d)?'回来说说 · '+s.title:s.act,'重温 · '+s.title][d.storyBeat]
   const choices=[[request,d.storyBeat===2&&!s.check(d)?()=>go(s.site):talk],[d.project?'接着做 · '+crafts[d.chapter]:d.made?'再做一份 · '+crafts[d.chapter]:crafts[d.chapter],()=>workshop(ctx,shop)]]
@@ -168,12 +170,16 @@ export function townLife(ctx){
   else if(recent)line=recent
   else if(d.made)line=d.maker==='player'?s.hand:'我给你做的'+d.made+'，记得收好，路上颠。'
   else if(d.storyBeat===3)line=s.after
-  const recipe=intro&&!d.clerkMet?'\n'+r.host+'把当地的做法教给了我。'+townRecipes(d.chapter).map(k=>drinks[k].title).join('、')+'已收入菜单。':''
+  let recipe=''
+  if(d.chapter===0&&(intro||taught))recipe='\n舒缓花茶已收入菜单。'
+  if(d.chapter>0&&intro&&!d.clerkMet)recipe='\n'+r.host+'把当地的做法教给了我。'+townRecipes(d.chapter).map(k=>drinks[k].title).join('、')+'已收入菜单。'
   menu(r.work+' · '+r.host,'“'+line+'”'+recipe+(vouchers()?'\n当地兑换券 · '+vouchers()+' 张':''),choices)
  }
  function clerk(){
-  const r=region()
-  if(!d.clerkMet){d.clerkMet=true;event('在柜台边认识了'+r.clerk)}
+  const r=region(),intro=!d.clerkMet
+  const taught=d.chapter===0&&learnRecipe(d,'牧场鲜奶拿铁')
+  if(intro){d.clerkMet=true;event('在柜台边认识了'+r.clerk)}
+  else if(taught)event('在'+r.town+'学会了牧场鲜奶拿铁')
   const choices=[[left().length?'打听线索':'听听镇上的故事',hint],['翻留言簿',letters],['去铺内寄信桌',()=>go(14)],['送一件东西',()=>give(r.clerk,clerk)],...ticket(clerk)]
   if(ctx.shop)choices.unshift(['装扮货架 · 改造房车',ctx.shop])
   if(!d.delivery)choices.push(['打听邮差的去向',()=>go(11)])
@@ -184,7 +190,8 @@ export function townLife(ctx){
   }])
   if(d.delivery===2)choices.unshift(['带着回信去找邮差',()=>go(11)])
   const line=d.delivery===2?story().reply+' 劳你把回信带给那位挎包的年轻人。':greeting(r.clerk)||(vouchers()?'本地的东西都能用兑换券换。你要找什么，我也认得路。':days[d.chapter][1])
-  menu(r.clerk+'的杂货铺','“'+line+'”'+(vouchers()?'\n当地兑换券 · '+vouchers()+' 张':''),choices)
+  const recipe=d.chapter===0&&(intro||taught)?'\n牧场鲜奶拿铁已收入菜单（添置咖啡机 Lv.2 即可制作）。':''
+  menu(r.clerk+'的杂货铺','“'+line+'”'+recipe+(vouchers()?'\n当地兑换券 · '+vouchers()+' 张':''),choices)
  }
  function letters(){
   menu('驿站留言簿',selected(4)?'“留一份'+region().items[4]+'给路过的旅人。”\n—— '+region().host:'这一页夹着一片干叶。背面有铅笔写的小字。\n“'+days[d.chapter][2]+'”',

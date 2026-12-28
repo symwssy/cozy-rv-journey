@@ -18,17 +18,23 @@ def leave():
  click('[data-panel=map]')
  if page.locator('dialog[open]').get_by_text('立即加满').count():choose('立即加满')
 def serve(n):
- # Use pre-brewed test stock here. verify_brewing.py tests the actual hand motions.
+ # Use prepared stock here. verify_cups.py exercises the galley controls.
  count=[2,2,3,3,1][n]
  click('#btn-stall')
  for order in range(count):
   page.wait_for_function("""()=>document.querySelector('.stall-ticket')?.textContent.match(/等候|想喝热的/)""",timeout=38000)
   click('.stall-ticket')
+  assert not page.locator('dialog[open]').count()
   drink=[0,3,5,0,0][n] if order==0 else 0
-  click(f'#trail [data-drink="{drink}"]')
+  cup=f'.stall-serve[data-drink="{drink}"]'
+  if not page.locator(cup).count():click('.stall-more')
+  click(cup)
   page.wait_for_selector('.stall-receipt',timeout=25000)
   assert state()['sales']==order+1
-  choose('收摊' if order==count-1 else '招呼下一位')
+  if order<count-1:click('.stall-next')
+ click('.stall-close')
+ click('.stall-confirm')
+ page.locator('.stall-window').wait_for(state='hidden')
  if n==2:assert state()['customSales']>=1
  if n==4:assert state()['mirrorServed']
  frames(4)
@@ -45,6 +51,8 @@ def verify():
    click('#stopbar button:first-child');shot('station-map');dismiss()
    walkto('橘猫');shot('kitten');press('e');choose('给它');choose('带它');dismiss()
    walkto('观景台');shot('bridge');press('c')
+   # A bridge photo can also discover a randomly selected keepsake.
+   dismiss()
    walkto('杂货铺');press('e');read();dismiss()
   walkto(work)
   shot('town-'+str(n))

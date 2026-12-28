@@ -66,13 +66,28 @@ export function stand(parent){
   c.textAlign='center';c.textBaseline='middle'
   c.fillStyle='#f7ca7d';c.font='bold 39px Georgia';c.fillText('·   C A F É   ·',w/2,85)
   c.fillStyle='#fff3cf';c.font='bold 112px Microsoft YaHei';c.fillText('窗 边 小 摊',w/2,218,715)
-  c.fillStyle='#f7ca7d';c.font='bold 61px Microsoft YaHei';c.fillText('营 业 中',w/2,360)
+  c.fillStyle='#f7ca7d';c.font='bold 61px Microsoft YaHei';c.fillText('手 作 饮 品',w/2,360)
   for(const x of [107,713]){c.beginPath();c.moveTo(x-65,360);c.lineTo(x+65,360);c.strokeStyle='#f7ca7d';c.lineWidth=4;c.stroke()}
  })
  sheet(board,plate,0,0,.032,.584,.311)
  batch(board)
- // Fixed bottles, dry flowers, kettle, stacked takeaway cups and a brass bell.
- const syrup=group(accessories,1.835,counterY,-1.081)
+ const closeSign=group(board,0,-.278,.024,'stallClose')
+ const closeLabel=painted(560,122,(c,w,h)=>{
+  c.fillStyle='#ffedc3';c.fillRect(0,0,w,h)
+  c.fillStyle='#903e27';c.textAlign='center';c.textBaseline='middle'
+  c.font='bold 72px Microsoft YaHei';c.fillText('今日打烊',w/2,h/2+4)
+  for(const x of [54,w-54]){
+   c.beginPath();c.arc(x,h/2,9,0,PI*2);c.fill()
+  }
+ })
+ block(closeSign,hide,0,0,0,.498,.122,.023,.011)
+ sheet(closeSign,closeLabel,0,0,.012,.468,.102)
+ for(const x of [-.198,.198]){
+  cord(closeSign,bronze,.005,[[x,.049,0],[x,.099,0],[x,.134,0]])
+  disk(closeSign,bronze,x,.049,.014,.009,.009).rotation.x=PI/2
+ }
+ batch(closeSign)
+ const syrup=group(accessories,1.917,counterY,-1.184)
  for(let j=0;j<3;j++){
   const z=(j-1)*.146,h=[.248,.281,.219][j]
   pottery(syrup,[rust,green,'#dc882c'][j],0,0,z,[[0,0],[.045,0],[.052,.024],[.052,h-.086],[.022,h-.055],[.023,h],[0,h]])
@@ -80,25 +95,34 @@ export function stand(parent){
   disk(syrup,bronze,0,h+.005,z,.026,.032)
   egg(syrup,[rust,green,honey][j],-.052,h-.148,z,.004,.024,.015)
  }
+ batch(syrup)
+ const stack=group(accessories,1.656,counterY,-1.143)
  for(let j=0;j<5;j++){
   const y=j*.024
-  disk(syrup,paper,-.074,y+.061,.313,.039,.122,.056)
-  disk(syrup,green,-.074,y+.118,.313,.057,.009)
+  disk(stack,paper,0,y+.061,0,.039,.122,.056)
+  disk(stack,green,0,y+.118,0,.057,.009)
  }
- batch(syrup)
- const bell=group(accessories,1.671,counterY,.949)
+ disk(stack,rust,0,.054,0,.047,.048,.052)
+ egg(stack,paper,-.051,.057,0,.004,.016,.013)
+ pool(stack,0,.001,0,.189,.181)
+ batch(stack)
+ const bell=group(accessories,1.671,counterY,1.114)
  disk(bell,hide,0,.017,0,.089,.035)
  pottery(bell,bronze,0,.033,0,[[.082,0],[.081,.017],[.076,.041],[.064,.058],[.038,.074],[0,.08]])
+ disk(bell,bronze,0,.024,0,.091,.007)
  disk(bell,hide,0,.113,0,.007,.039)
  egg(bell,bronze,0,.139,0,.024,.012,.024)
- const posy=group(patio,1.828,counterY,1.196)
+ pool(bell,0,.001,0,.286,.287)
+ batch(bell)
+ const posy=group(accessories,1.882,counterY,1.196)
  pottery(posy,green,0,0,0,[[0,0],[.073,0],[.11,.074],[.093,.159],[.051,.188],[.054,.213],[0,.214]])
  disk(posy,bronze,0,.206,0,.058,.016)
+ pool(posy,0,.001,0,.36,.352)
  for(let i=0;i<7;i++){
   const x=sin(2.4*i)*.105,y=.368+.093*sin(i*5),z=cos(2.4*i)*.127
-  cord(posy,'#6e8b43',.0035,[[0,.19,0],[x*.4,.247,z*.5],[x,y,z]])
-  egg(posy,'#78a24d',.36*x,.276,z*.69,.013,.057,.023).rotation.x=i%2?1:-1
-  for(let j=0;j<8;j++)egg(posy,i%2?paper:'#ffbd33',x,y+.027*sin(j*PI/4),z+.027*cos(j*PI/4),.009,.019,.014).rotation.x=-j*PI/4
+  cord(posy,'#9a7741',.0035,[[0,.19,0],[x*.4,.247,z*.5],[x,y,z]])
+  egg(posy,'#ae994b',.36*x,.276,z*.69,.013,.057,.023).rotation.x=i%2?1:-1
+  for(let j=0;j<8;j++)egg(posy,i%2?paper:'#e89948',x,y+.027*sin(j*PI/4),z+.027*cos(j*PI/4),.009,.019,.014).rotation.x=-j*PI/4
   egg(posy,i%2?honey:rust,x-.012,y,z,.02)
  }
  batch(posy)
@@ -112,8 +136,6 @@ export function stand(parent){
  })})
  runner.map.wrapS=runner.map.wrapT=T.RepeatWrapping;runner.map.repeat.set(6,12)
  block(shelf,runner,1.808,counterY+.004,.021,.513,.008,.885)
- pool(patio,1.795,counterY+.001,1.176,.41,.49)
- pool(accessories,1.766,counterY+.001,-1.01,.344,.751)
  // A row of tiny brass-edged star lamps clips to the inner valance.
  const glow=new T.MeshBasicMaterial({color:'#ffdf89',toneMapped:false})
  const wire=z=>1.969-.064*Math.cos(z*PI*1.55)
@@ -137,13 +159,18 @@ export function stand(parent){
  const work=group(root,0,0,0,'brewBoard')
  block(work,hide,.946,.869,.018,.908,.121,1.268,.025)
  block(work,wood,.946,.934,.018,.921,.022,1.29,.012)
- const sink=group(work,.84,.945,.509,'brewKettle')
+ const sink=group(work,.906,.945,.509,'brewSink')
  disk(sink,bronze,0,0,0,.128,.009)
  disk(sink,'#b2ced2',0,.006,0,.118,.009)
  disk(sink,'#51757b',0,.011,0,.021,.005)
  disk(sink,bronze,.184,.011,0,.041,.025)
- cord(sink,bronze,.013,[[.184,0,0],[.184,.197,0],[.165,.286,0],[.058,.307,0],[.018,.268,0],[.018,.237,0]])
+ // Outlet is exactly (.906, 1.205, .509) in local RV coordinates.
+ cord(sink,bronze,.013,[[.184,0,0],[.184,.197,0],[.169,.302,0],[.063,.333,0],[.005,.298,0],[0,.27,0]])
+ disk(sink,bronze,0,.27,0,.018,.02)
+ disk(sink,'#284641',0,.261,0,.013,.002)
+ mesh(sink,new T.TorusGeometry(.123,.006,6,48),bronze,0,.009,0).rotation.x=PI/2
  for(const s of [-1,1])disk(sink,green,.139,.041,s*.081,.021,.082)
+ batch(sink)
  batch(work)
  const stools=[-1,0,1].map(k=>{
   const stool=group(patio,2.43,-.048,.69*k)
@@ -158,12 +185,16 @@ export function stand(parent){
  })
  batch(awning);batch(shelf);batch(root)
  const service=serving(root)
- return {root,board,service,
+ return {root,board,closeSign,service,
   setup(level,count){
    const large=level>=2
-   awning.visible=large;patio.visible=level>=3;accessories.visible=large
-   shelf.scale.z=large?1:.444
-   board.position.z=large?-1.102:-.846
+   awning.visible=large;patio.visible=level>=3;syrup.visible=large
+   shelf.scale.z=large?1:.57
+   bell.position.z=large?1.114:.493
+   posy.position.z=large?1.209:.63
+   posy.scale.setScalar(large?.79:.62)
+   stack.position.z=large?-1.145:-.548
+   board.position.z=large?-1.102:-.794
    board.scale.setScalar(large?1:.77)
    board.position.y=large?1.624:1.598
    bounce.intensity=large?.95:.62
@@ -187,13 +218,12 @@ export function stand(parent){
  }
 }
 
-// Prebuild four different drinks once, then reuse the props during the handover.
+// The handover and the drag gesture share a single set of serving props.
 function serving(parent){
- const root=group(parent)
+ const root=group(parent,0,0,0,'stallTray')
  const cup=group(root,1.75,counterY+.012,-.156)
- const options=[0,1,2,3].map((d,i)=>{
+ const options=[hide,'#a34d48','#e68529','#bedb88','#f2bc36'].map((c,i)=>{
   const g=group(cup)
-  const c=[hide,'#a34d48','#e68529','#bedb88'][i]
   pottery(g,i<2?paper:c,0,0,0,[[0,0],[.041,0],[.046,.008],[.058,.137],[.055,.14],[.05,.132],[.047,.022],[0,.021]])
   disk(g,c,0,.128,0,.052,.007)
   disk(g,i<2?green:paper,0,.069,0,.058,.05,.061)
@@ -205,9 +235,16 @@ function serving(parent){
    cord(g,curls,.003,[[.011,.152,0],[.021,.181,.01],[-.001,.215,0],[.014,.229,-.019]])
   }else{
    disk(g,green,0,.179,-.021,.005,.142).rotation.x=-.263
-   disk(g,paper,0,.171,.04,.045,.012).rotation.z=PI/2
-   disk(g,honey,-.007,.171,.04,.04,.006).rotation.z=PI/2
-   for(let j=0;j<3;j++)block(g,paper,-.011,.171,.041,.002,.076,.002).rotation.x=PI*j/3
+   if(i===4){
+    for(const s of [-1,1])egg(g,'#ced3a1',0,.13,s*.02,.019,.012,.019)
+    egg(g,'#bb382b',-.009,.151,.039,.009,.028,.034)
+    egg(g,'#ffedb8',-.017,.151,.039,.003,.024,.029)
+    egg(g,green,-.008,.18,.051,.007,.016,.009).rotation.x=.62
+   }else{
+    disk(g,paper,0,.171,.04,.045,.012).rotation.z=PI/2
+    disk(g,honey,-.007,.171,.04,.04,.006).rotation.z=PI/2
+    for(let j=0;j<3;j++)block(g,paper,-.011,.171,.041,.002,.076,.002).rotation.x=PI*j/3
+   }
   }
   return batch(g)
  })
@@ -222,7 +259,7 @@ function serving(parent){
  egg(parcel,bronze,0,.138,0,.013)
  batch(parcel)
  cup.visible=parcel.visible=false
- const tray=group(root,1.785,counterY+.01,.004)
+ const tray=group(root,1.785,counterY+.01,.004,'stallTray')
  block(tray,hide,0,.011,0,.328,.023,.553,.011)
  block(tray,'#d38b4b',0,.022,0,.297,.006,.506,.002)
  for(const z of [-.269,.269])block(tray,bronze,0,.036,z,.31,.012,.012,.006)
@@ -232,10 +269,13 @@ function serving(parent){
  }
  batch(tray)
  return {
-  root,cup,parcel,
-  select(name){
+  root,cup,parcel,tray,
+  select(name,details){
    cup.visible=!!name;parcel.visible=false
-   const choice=hot(name)?(book[name].kind==='tea'?1:0):(book[name]?.kind==='soda'?3:2)
+   cup.position.set(1.783,.986,-.123)
+   cup.rotation.z=0
+   const apple=name==='果汁'&&(details?.fruit==='红苹果'||details?.title==='鲜榨苹果汁')
+   const choice=apple?4:hot(name)?(book[name].kind==='tea'?1:0):(book[name]?.kind==='soda'?3:2)
    options.forEach((o,i)=>o.visible=i===choice)
   }
  }
@@ -272,15 +312,29 @@ export function counterTop(rv){
  const bench=rv.getObjectByName('kitchen-brew-station')
  if(!bench)return ()=>{}
  const before={pos:bench.position.clone(),yaw:bench.rotation.y}
- const hidden=rv.children.filter(o=>o.visible&&o!==bench&&o.position.x>.48&&o.position.x<1.26
-  &&o.position.y>.76&&o.position.y<.92&&Math.abs(o.position.z)<.66&&o.isGroup)
- hidden.forEach(o=>o.visible=false)
+ // Some objects (especially mug steam) update their visibility every frame.
+ // Conceal them under a hidden parent so their own state can keep changing.
+ const cover=group(rv)
+ cover.visible=false
+ const mug=rv.getObjectByName('window-mug')
+ const desktop=new Set(['journal','map','camera','radio','oldCup','listen'])
+ const hidden=rv.children.filter(o=>{
+  if(!o.isGroup||o===bench||o===cover)return false
+  const {x,y,z}=o.position
+  if(desktop.has(o.userData.action)&&x>.48&&x<1.26&&y>.76&&y<.92&&Math.abs(z)<.66)return true
+  if(mug&&Math.abs(x-mug.position.x)<.001&&Math.abs(z-mug.position.z)<.001&&
+   Math.abs(y-mug.position.y-.129)<.003)return true
+  // Keepsakes occupy the narrower ledge behind the worktop.
+  return o.children.some(k=>k.position.x===1.348&&k.position.y===.908&&Math.abs(k.position.z)<.66)
+ })
+ for(const item of hidden)cover.add(item)
  bench.position.set(.84,.945,-.165)
  bench.rotation.y=-PI/2
  return ()=>{
   bench.position.copy(before.pos)
   bench.rotation.y=before.yaw
-  hidden.forEach(o=>o.visible=true)
+  for(const item of hidden)rv.add(item)
+  cover.removeFromParent()
  }
 }
 

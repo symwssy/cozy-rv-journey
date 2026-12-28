@@ -79,7 +79,7 @@ def milestones():
  g.camera('sleep');click('[data-period="3"]');frames(9);shot('drive-night')
  load()
  assert state()['period']==3 and state()['taken']==[1]
- goto('rv',km=800,station=2,leg=2,met=True,sales=2,salesS=2,coins=0,
+ goto('rv',km=800,station=2,leg=2,met=True,clerkMet=True,sales=2,salesS=2,coins=0,
       made='手编织带',decor=['0-shell'],found={str(i):'第 1 程 · 步行时' for i in range(6)})
  press('m');choose('翻开章末手账');frames(3)
  assert state()['stars'][0]==3 and state()['coins']==100

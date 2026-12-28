@@ -1,4 +1,5 @@
 import './shortWalks.css'
+import {learnRecipe} from './recipes.js'
 
 const orchard=[
  ['红苹果','#d64930','#ffac57','冷夜里留住的甜，连果梗闻起来都像蜂蜜。'],
@@ -157,6 +158,7 @@ export function shortWalks({data:d,region,menu,event,go,audio,capture,home,save}
     b.onclick=()=>{
      if(d.harvested||m.picked.includes(i))return
      d.orchardFruits.push(fruit)
+     const learnedJuice=ch===0&&learnRecipe(d,'果汁')
      m.picked.push(i)
      m.pickedBefore=true
      b.disabled=true
@@ -168,6 +170,7 @@ export function shortWalks({data:d,region,menu,event,go,audio,capture,home,save}
      }else if(m.picked.length===1)event('在果树园摘到'+fruit)
      audio.playSfx(d.harvested?'chime':'clack')
      update()
+     if(learnedJuice)tag.textContent='鲜榨果汁已收入菜单。车上有红苹果时，会优先榨苹果汁。　1 / 3'
      if(m.picked.length===1)report()
      else if(m.picked.length===2)save()
     }

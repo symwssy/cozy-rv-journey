@@ -1,5 +1,5 @@
-import {MathUtils} from 'three'
-import {book,drinkCount,drinkNames,hot,salePrice} from './recipes.js'
+import {MathUtils,Vector3} from 'three'
+import {book,drinkCount,drinkNames,hot,peekDrink,recipeFor,salePrice} from './recipes.js'
 import {stand,counterTop,visitor,moveVisitor,handOver,slotZ,release} from './stallDisplay.js'
 import {ledger,capacity,ticket,quote,sell,dialogue} from './stallLedger.js'
 import './stall.css'
@@ -11,7 +11,12 @@ function add(parent,tag,css,text=''){
  parent.append(el)
  return el
 }
-
+function button(parent,css,text,action){
+ const b=add(parent,'button',css,text)
+ b.type='button'
+ b.onclick=action
+ return b
+}
 function glass(node,name){
  const icon=add(node,'i','stall-glass'+(hot(name)?'':' cold'))
  icon.style.setProperty('--drink',book[name].tone)
@@ -30,94 +35,31 @@ function receipt(node,bill){
  if(bill.reason&&bill.grade!=='S')add(node,'div','stall-advice','下次试试　'+bill.reason)
 }
 
-// Drag the cup from the insulated box onto the coaster, or just press the
-// button. A drag which misses the coaster must leave stock untouched.
-function handoff(button,coaster,submit){
- let drag=null,suppress=false
- const clear=()=>{
-  drag=null
-  button.classList.remove('lifted')
-  button.style.removeProperty('transform')
-  coaster.classList.remove('over')
- }
- button.onpointerdown=e=>{
-  if(e.button!==0||drag)return
-  suppress=false
-  button.setPointerCapture(e.pointerId)
-  drag={x:e.clientX,y:e.clientY,id:e.pointerId}
- }
- button.onpointermove=e=>{
-  if(!drag||drag.id!==e.pointerId)return
-  const x=e.clientX-drag.x,y=e.clientY-drag.y
-  if(Math.hypot(x,y)<7&&!suppress)return
-  suppress=true
-  button.classList.add('lifted')
-  button.style.transform='translate('+x+'px,'+y+'px)'
-  const box=coaster.getBoundingClientRect()
-  coaster.classList.toggle('over',e.clientX>=box.left&&e.clientX<=box.right&&e.clientY>=box.top&&e.clientY<=box.bottom)
- }
- button.onpointercancel=clear
- button.onlostpointercapture=clear
- button.onpointerup=e=>{
-  if(!drag||drag.id!==e.pointerId)return
-  const hit=coaster.classList.contains('over')
-  clear()
-  if(hit)submit()
- }
- button.onclick=e=>{if(!suppress||e.detail===0)submit()}
+// The renderer fills the viewport. Keep projected positions in CSS pixels so
+// touch and mouse share the same target even with a high pixel ratio.
+function screenPoint(node,camera,x=0,y=0,z=0){
+ const p=node.localToWorld(new Vector3(x,y,z)).project(camera)
+ return p.set((p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2,p.z)
 }
 
-function drinksToServe(node,d,person,onServe){
- const preferred=person.preference
- const list=drinkNames.filter(n=>drinkCount(d,n)>0)
- if(!list.length){
-  add(node,'p','stall-lesson',person.first?'点「去做饮品」选经典手冲。磨好豆，接水加热，慢慢绕圈冲泡。装杯后点「返回摊位」。':'保温箱空着。做好饮品后，点「返回摊位」就能递杯。')
-  return
- }
- const tray=add(node,'div','stall-tray','拖到这里递给'+person.name+'，也可直接点杯子')
- const row=add(node,'div','stall-orders')
- const rank=n=>n===preferred?0:1
- for(const name of list.sort((a,b)=>rank(a)-rank(b))){
-  const btn=add(row,'button','')
-  btn.type='button'
-  btn.dataset.drink=String(drinkNames.indexOf(name))
-  const bill=quote(d,person,name)
-  if(bill?.match)btn.classList.add('stall-favourite')
-  glass(btn,name)
-  const copy=add(btn,'div','')
-  add(copy,'strong','',book[name].title+' × '+drinkCount(d,name))
-  if(!bill){
-   add(copy,'span','','旅人想暖暖手')
-   btn.disabled=true
-   continue
-  }
-  const note=person.mirror?'暖手':bill.match?'合心意':name===preferred?'口味不同':'换一杯'
-  const summary=add(copy,'span','',note+'　')
-  add(summary,'b','',payout(bill)).style.display='inline-block'
-  summary.append(document.createElement('br'),breakdown(bill))
-  handoff(btn,tray,()=>{
-   if(btn.disabled||!node.isConnected)return
-   btn.disabled=true
-   node.closest('dialog').close()
-   onServe(name)
-  })
- }
-}
-
-export function stall({rv,refs,menu,toast,audio,save,event,data:d,state,posture,brew}){
- const notes=add(document.body,'div','stall-tickets')
+export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,leaveKitchen}){
+ const ui=add(document.body,'section','stall-window')
+ const notes=add(ui,'div','stall-tickets')
+ const bar=add(ui,'div','stall-bar')
+ const hint=add(ui,'div','stall-tray')
  notes.setAttribute('aria-label','窗台点单')
- notes.hidden=true
+ bar.setAttribute('aria-live','polite')
+ ui.hidden=hint.hidden=true
  refs.stallOpen=false
  const actors=new Map()
  let shop,openedFor,previous,resetDesk,selected,level,fold=0,takings=0
- let queue=[]
+ let queue=[],places=0,closing=false,more=false,drag=null
  const active=()=>refs.stallOpen
  const onSite=()=>d.station>0&&!state.isDriving&&state.scene==='rv'
  const valid=()=>active()&&onSite()&&openedFor===d.chapter
  const ready=person=>valid()&&queue.includes(person)&&person.phase==='ready'
  const waiting=()=>queue.find(p=>p.phase==='ready')
- const dialog=()=>document.getElementById('trail')
+ const working=()=>state.camMode==='stallWork'
 
  function windows(open,closed){
   state.windowOpen=open
@@ -132,22 +74,28 @@ export function stall({rv,refs,menu,toast,audio,save,event,data:d,state,posture,
  }
  function close(gradual=false){
   if(!active())return
+  cancelDrag()
+  if(working())leaveKitchen()
   refs.stallOpen=false
   delete refs.stallOrder
-  notes.hidden=true
+  refs.kitchen.preview(null)
+  ui.hidden=true
+  bar.replaceChildren()
   notes.replaceChildren()
   for(const person of queue)release(person)
   queue=[]
   selected=null
+  places=0
   shop.service.select(null)
   resetDesk?.()
   resetDesk=null
   if(!gradual){shop.root.removeFromParent();fold=0}
   windows(previous.window,state.camMode==='sleep'||previous.curtains)
+  if(state.camMode==='stallLook'||working())posture('sit',true)
   save()
  }
  function endDay(){
-  if(!active())return
+  if(!active()||!closing)return
   const served=ledger(d).orders-previous.orders
   close(true)
   audio.playSfx('clack')
@@ -158,17 +106,24 @@ export function stall({rv,refs,menu,toast,audio,save,event,data:d,state,posture,
   const {key}=person
   if(!actors.has(key))actors.set(key,visitor(person))
   const model=actors.get(key)
-  const z=slotZ(slot,capacityAtOpen)
+  const z=slotZ(slot,places)
   Object.assign(person,{model,slot,z,phase:'coming',elapsed:queue[slot]?0:-slot*.37})
   queue[slot]=person
   shop.root.add(model.root)
   model.root.userData.action='stall'+slot
   moveVisitor(person,0,0,level)
  }
+ function expand(){
+  level=d.upgrades?.bar||1
+  places=capacity(d)
+  shop.setup(level,places)
+  while(queue.length<places)arrive(queue.length)
+  tickets()
+ }
  function tickets(){
   notes.replaceChildren()
   for(const person of queue){
-   const b=add(notes,'button','stall-ticket')
+   const b=button(notes,'stall-ticket','',()=>open(person.slot))
    b.dataset.slot=person.slot
    b.disabled=person.phase==='leaving'||selected?.phase==='handing'
    b.setAttribute('aria-pressed',String(person===selected))
@@ -176,24 +131,44 @@ export function stall({rv,refs,menu,toast,audio,save,event,data:d,state,posture,
    glass(b,current)
    const copy=add(b,'div','')
    const caption={coming:'走来',ready:person.mirror?'想喝热的':'等候',served:'+'+person.bill?.total+' 旅币',handing:'递杯中',leaving:'离开'}[person.phase]
-   add(copy,'span','',person.name+' · '+caption)
-   add(copy,'strong','',book[current].title)
+   const status=add(copy,'span','',person.name)
+   add(status,'small','',' · '+caption)
+   add(copy,'strong','',person.bill?.title||person.preferenceTitle||book[current].title)
    if(person.mods.length)add(copy,'em','',person.mods.join(' · '))
-   else if(person.first&&!person.drink)add(copy,'em','','点击便签，招呼第一位客人')
-   b.onclick=()=>open(person.slot)
   }
  }
- function focus(person){
+
+ // The guest owns the selection, not the DOM. Looking away, hiding the HUD
+ // and coming back from a partial brew leave the order intact.
+ function focus(person,fresh){
+  cancelDrag()
   selected=person
+  more=false
   delete refs.stallOrder
+  let drink=null
   if(ready(person)){
    const {name,preference,mods}=person
-   refs.stallOrder={name,preference,mods,open(){
-    if(selected===person&&ready(person))orders(person)
-   }}
+   if(fresh){
+    closing=false
+    person.fresh=fresh
+    person.cup=peekDrink(d,fresh)
+   }else if(person.fresh&&peekDrink(d,person.fresh)!==person.cup){
+    person.fresh=person.cup=null
+   }
+   drink=[person.fresh,preference,...drinkNames].find(n=>n&&quote(d,person,n))||null
+   refs.stallOrder={name,preference,mods,drink,
+    open(){
+     if(selected===person&&ready(person))open(person.slot)
+    },
+    readyDrink(n){
+     if(selected===person&&ready(person))focus(person,n)
+    }
+   }
   }
-  if(person)shop.service.root.position.z=person.z
+  refs.kitchen.preview(drink,drink&&peekDrink(d,drink))
+  shop.service.root.position.z=person.z
   tickets()
+  orders()
  }
  function next(person,focusNext=true){
   if(!valid()||!queue.includes(person)||!['ready','served'].includes(person.phase))return
@@ -207,77 +182,212 @@ export function stall({rv,refs,menu,toast,audio,save,event,data:d,state,posture,
   save()
  }
  function serve(person,name){
-  if(!ready(person)||selected!==person)return
+  if(!ready(person)||selected!==person||closing||working()||state.zenMode)return
   const note=sell(d,person,name)
-  if(!note){toast('这杯暂时不能递出。再看看保温箱吧。');return}
-  // A star reward can land during the same sale. Count only the actual bill.
+  if(!note){focus(person);toast('这杯暂时不能递出。再看看保温箱吧。');return}
+  // Save the actual bill before the first frame of the handover. A star
+  // reward can land during the same sale and is not part of this shift.
   takings+=person.bill.total
-  // Save the entire exchange before animation. Closing, travelling or
-  // refreshing mid-sip never pays a receipt twice or returns the cup.
   person.phase='handing';person.elapsed=0
-  shop.service.select(name)
-  focus(person)
-  audio.playSfx('clack')
   event(note)
   if(person.beat)event(person.mirror?'给刚辞职的旅人讲了雪山、麦浪和海风':'递杯时洒了两滴，'+person.name+'把纸巾推到我手边')
   save()
- }
- function orders(person){
-  if(!valid()||selected!==person)return
-  const served=person.phase==='served'
-  const choices=[]
-  const pref=person.preference
-  const title=person.beat||(served?person.name+'接过了杯子':person.name+'来到窗边')
-  const body=dialogue(person,level)
-  if(!served)choices.push(['去做饮品',()=>{if(ready(person))brew()}])
-  choices.push([served?'招呼下一位':'请下一位来',()=>next(person)],['收摊',endDay])
-  menu(title,body,choices,node=>{
-   const card=add(node,'section','stall-card')
-   if(served)return receipt(card,person.bill)
-   const order=add(card,'div','stall-request')
-   glass(order,pref)
-   add(order,'strong','',book[pref].title)
-   for(const mod of person.mods)add(order,'em','',mod)
-   const prices=['A','S'].map(grade=>grade+' 级 '+salePrice(d,pref,grade)+' 旅币')
-   const price=add(order,'span','','参考售价　'+prices.join(' · '))
-   price.style.display='block' // Keep the order quote visible below 480 px.
-   drinksToServe(card,d,person,name=>serve(person,name))
-  })
- }
- function details(person){
-  if(selected?.phase==='handing')person=selected
-  if(person!==selected&&selected?.phase==='served')next(selected,false)
   focus(person)
-  if(ready(person)||person.phase==='served')return orders(person)
-  const action=person.phase==='coming'?person.name+'正朝窗口走来。':person.phase==='handing'?'正在递出'+person.drink+'。':'客人挥了挥手，慢慢走远了。'
-  menu('窗边饮品摊',action,[['继续营业',()=>{}],['收摊',endDay]],node=>add(node,'div','stall-pending'))
+  shop.service.select(name,person.bill)
+  audio.playSfx('clack')
  }
- let capacityAtOpen=1
+ function askClose(){
+  cancelDrag()
+  closing=!closing
+  more=false
+  orders()
+ }
+ function make(name){
+  if(!valid()||closing||drag||working()||selected.phase==='handing')return
+  if(name)brew(name)
+  else brew()
+ }
+ function stockButton(row,person,name,primary){
+  const bill=quote(d,person,name),count=drinkCount(d,name)
+  const title=bill?.title||recipeFor(d,name,peekDrink(d,name)).title
+  const b=button(row,'stall-serve','',()=>serve(person,name))
+  b.dataset.drink=String(drinkNames.indexOf(name))
+  b.disabled=!bill
+  if(bill?.match)b.classList.add('stall-favourite')
+  const label=add(b,'div','')
+  add(label,'strong','',primary?'隔窗递出':title)
+  if(primary)add(label,'kbd','','E')
+  const note=person.mirror?'暖手':bill?.match?'合心意':name===person.preference?'口味不同':'换一杯'
+  const same=bill?.match&&title===person.preferenceTitle
+  const source=person.fresh===name?'拖到窗外杯垫':'保温箱有 ×'+count
+  add(label,'small','',primary?(same?source:title+' ×'+count):note+' ×'+count)
+  const price=add(b,'div','')
+  if(!bill)return add(price,'span','','旅人想暖暖手')
+  add(price,'b','',payout(bill))
+  add(price,'small','',breakdown(bill))
+ }
+ function orders(){
+  bar.replaceChildren()
+  const person=selected
+  const copy=add(bar,'div','stall-copy')
+  const actions=add(bar,'div','stall-actions')
+  if(closing){
+   add(copy,'strong','','现在收摊吗？')
+   add(copy,'p','','已递出 '+(ledger(d).orders-previous.orders)+' 杯，收到 '+takings+' 旅币。')
+   button(actions,'stall-stay','继续营业',askClose)
+   button(actions,'stall-confirm','确认收摊',endDay)
+   return
+  }
+  if(more){
+   const list=add(copy,'div','stall-orders')
+   for(const name of drinkNames)if(drinkCount(d,name))stockButton(list,person,name,false)
+   button(actions,'stall-back','返回',()=>{more=false;orders()})
+   return
+  }
+  if(ready(person)){
+   const {preference,mods}=person
+   const request=add(copy,'div','stall-request')
+   add(request,'strong','',person.preferenceTitle||book[preference].title)
+   for(const mod of mods)add(request,'em','',mod)
+   const cup=person.fresh===preference?peekDrink(d,preference):undefined
+   const prices=['A','S'].map(g=>g+' 级 '+salePrice(d,preference,g,cup)+' 旅币')
+   add(request,'span','',prices.join(' · '))
+   const line=add(copy,'p','stall-words')
+   add(line,'b','',person.name+'　')
+   line.append(dialogue(person,level))
+   const drink=refs.stallOrder.drink
+   const stock=drinkNames.filter(n=>drinkCount(d,n))
+   if(stock.length){
+    const row=add(actions,'div','stall-orders')
+    if(drink)stockButton(row,person,drink,true)
+    if(stock.length>1||!drink)button(row,'stall-more',drink?'换杯':'保温箱',()=>{more=true;orders()})
+   }
+   const start=button(actions,'stall-brew','开始现做',()=>make(preference))
+   if(!drink)add(start,'kbd','','E')
+   button(actions,'stall-pass','下一位',()=>next(person)).title='请下一位来'
+  }else if(person.phase==='served'){
+   receipt(copy,person.bill)
+   if(person.beat)add(copy,'strong','',person.beat)
+   add(copy,'p','stall-words',dialogue(person,level))
+   add(button(actions,'stall-next','招呼下一位',()=>next(person)),'kbd','','E')
+  }else{
+   const action=person.phase==='coming'?person.name+'正朝窗口走来。':person.phase==='handing'?'正在递出'+(person.bill.title||person.drink)+'。':person.name+'挥了挥手，慢慢走远了。'
+   add(copy,'p','stall-pending',action)
+  }
+  button(actions,'stall-close','收摊',askClose)
+ }
  function open(slot){
   if(!onSite()){
    close()
    toast('在驿站停稳后，就能从房车的窗边开摊。')
    return
   }
-  if(active())return details(queue[slot]||selected||waiting()||queue[0])
+  if(active()){
+   if(working())leaveKitchen()
+   if(selected.phase==='handing')return
+   const person=queue[slot]||selected
+   if(person!==selected&&selected.phase==='served')next(selected,false)
+   closing=false
+   return focus(person)
+  }
   if(!shop)shop=stand(rv)
   else rv.add(shop.root)
   refs.stallOpen=true
   openedFor=d.chapter
   previous={window:state.windowOpen,curtains:state.curtainsClosed,orders:ledger(d).orders}
   takings=0
+  closing=false
   windows(true,false)
   refs.setCurtain?.(1)
-  posture('sit',true)
-  level=d.upgrades?.bar||1
-  capacityAtOpen=capacity(d)
-  shop.setup(level,capacityAtOpen)
+  posture('stallLook',true)
+  expand()
   shop.fold(fold,0)
-  for(let slot=0;slot<capacityAtOpen;slot++)arrive(slot)
-  notes.hidden=false
+  ui.hidden=false
   focus(queue[0])
   audio.playSfx('clack')
-  toast(d.sales?'吧台支好了。点窗前的客人或上方的便签接单。':'推开窗，挂好木牌。等客人走近，点便签接第一单。')
+ }
+ function key(code){
+  if(!valid()||state.zenMode||!['KeyE','Escape','Tab','ArrowUp'].includes(code))return false
+  if(code==='Escape'){
+   if(working())leaveKitchen()
+   else if(drag)cancelDrag()
+   else if(more){more=false;orders()}
+   else askClose()
+  }else if(!working()&&!closing&&!drag&&!more){
+   if(code==='Tab'||code==='ArrowUp')make()
+   else if(selected.phase==='served')next(selected)
+   else if(ready(selected)){
+    if(refs.stallOrder.drink)serve(selected,refs.stallOrder.drink)
+    else make(selected.preference)
+   }
+  }
+  return true
+ }
+ function interact(id){
+  if(!id?.startsWith('stall'))return false
+  if(id==='stallClose'&&active())return key('Escape')
+  const slot=/^stall\d+$/.test(id)?Number(id.slice(5)):undefined
+  const guest=id==='stallTray'||queue[slot]===selected
+  if(working()||!active())open(slot)
+  else if(!closing&&!drag&&!state.zenMode){
+   if(guest&&ready(selected)&&refs.stallOrder.drink)serve(selected,refs.stallOrder.drink)
+   else open(slot)
+  }
+  return true
+ }
+ function cancelDrag(){
+  if(!drag)return
+  drag.mug.visible=true
+  shop.service.select(null)
+  hint.hidden=true
+  drag=null
+ }
+ function dragStart(x,y,camera){
+  const target=refs.kitchen.targets.brewCup
+  if(drag||!ready(selected)||working()||closing||more||state.zenMode||!target||!resetDesk||!refs.stallOrder.drink)return false
+  const p=screenPoint(target,camera)
+  const depth=camera.position.distanceTo(target.getWorldPosition(new Vector3()))
+  const r=Math.max(22,innerHeight*.074/(2*Math.tan(camera.fov*Math.PI/360)*depth))
+  if(p.z>1||p.z< -1||Math.abs(p.x-x)>r||Math.abs(p.y-y)>r)return false
+  drag={mug:target.parent,name:refs.stallOrder.drink,person:selected,x,y}
+  return true
+ }
+ function dragMove(x,y,camera){
+  if(!drag)return false
+  if(!ready(drag.person)||working()||state.zenMode){cancelDrag();return false}
+  const {root,cup,tray}=shop.service
+  if(!drag.lifted){
+   if(Math.hypot(x-drag.x,y-drag.y)<6)return false
+   drag.lifted=true
+   drag.mug.visible=false
+   shop.service.select(drag.name,peekDrink(d,drag.name))
+  }
+  // Follow the hand at the depth between the workbench and the actual tray.
+  const source=screenPoint(refs.kitchen.targets.brewCup,camera)
+  const dest=screenPoint(tray,camera,0,.04)
+  const dx=dest.x-source.x,dy=dest.y-source.y
+  const k=MathUtils.clamp(((x-source.x)*dx+(y-source.y)*dy)/Math.max(1,dx*dx+dy*dy),0,1)
+  const point=new Vector3(2*x/innerWidth-1,1-2*y/innerHeight,MathUtils.lerp(source.z,dest.z,k)).unproject(camera)
+  cup.position.copy(root.worldToLocal(point))
+  cup.position.y=Math.max(tray.position.y+.045,cup.position.y-.07)
+  const edge=screenPoint(tray,camera,-.164,.04,.276)
+  const w=Math.max(22,Math.abs(edge.x-dest.x)),h=Math.max(22,Math.abs(edge.y-dest.y))
+  const hit=Math.abs(x-dest.x)<=w&&Math.abs(y-dest.y)<=h
+  hint.hidden=false
+  const compact=innerWidth<600||innerHeight<600
+  const offset=compact?(dest.x<innerWidth/2?1:-1)*(w+47):0
+  hint.style.left=MathUtils.clamp(dest.x+offset,56,innerWidth-56)+'px'
+  hint.style.top=(dest.y+(compact?0:-h-6))+'px'
+  hint.textContent=hit?'松手递出':'拖到出杯垫'
+  hint.classList.toggle('over',hit)
+  return hit
+ }
+ function dragEnd(x,y,camera,cancel=false){
+  if(!drag)return
+  const {person,name}=drag
+  const hit=!cancel&&dragMove(x,y,camera)
+  cancelDrag()
+  if(hit)serve(person,name)
  }
  function update(dt,t){
   if(!active()){
@@ -289,11 +399,15 @@ export function stall({rv,refs,menu,toast,audio,save,event,data:d,state,posture,
    return
   }
   if(!valid()||state.camMode==='sleep'||state.curtainsClosed||!state.windowOpen){close();return}
+  if(drag&&(state.zenMode||working()))cancelDrag()
   fold=Math.min(1,fold+dt*1.34)
   shop.fold(fold,t)
   if(!resetDesk&&fold>.85)resetDesk=counterTop(rv)
   if(refs.sash)refs.sash.rotation.z=MathUtils.damp(refs.sash.rotation.z,1.47,6,dt)
+  if(!drag&&selected.phase!=='handing'&&capacity(d)>places)expand()
   for(const person of queue){
+   person.z=MathUtils.damp(person.z,slotZ(person.slot,places),7,dt)
+   if(person===selected)shop.service.root.position.z=person.z
    person.elapsed+=dt
    const done=moveVisitor(person,dt,t,level)
    if(!done)continue
@@ -306,19 +420,14 @@ export function stall({rv,refs,menu,toast,audio,save,event,data:d,state,posture,
     if(selected===person){
      focus(person)
      audio.playSfx('chime')
-     if(dialog()?.open&&dialog().querySelector('.stall-pending'))orders(person)
     }else tickets()
    }else if(person.phase==='handing'&&handOver(shop,person)){
     person.phase='served';person.elapsed=0
     tickets()
+    orders()
     audio.playSfx('chime')
-    if(!state.zenMode&&(!dialog()?.open||dialog().querySelector('.stall-pending')))orders(person)
    }
   }
  }
- return {open,close,update,interact(id){
-  if(!id?.startsWith('stall'))return false
-  open(id==='stall'?undefined:Number(id.slice(5)))
-  return true
- },get active(){return active()}}
+ return {open,close,update,interact,key,dragStart,dragMove,dragEnd,get active(){return active()}}
 }
