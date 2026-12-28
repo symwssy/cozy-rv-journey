@@ -1,14 +1,18 @@
-let timer = null
+let timer
 
 export function showMilestone(notices, quiet = false) {
-  const el = document.getElementById('toast')
-  if (!el) return
-  const lead = Array.isArray(notices) ? notices.filter(Boolean).join('　·　') : ''
-  const tail = quiet
-    ? '《雪线下的慢车》已自动收录，随时可以启程。'
-    : '已点亮第一枚驿站星章，随时可以启程前往穗仓镇。'
-  el.textContent = lead ? `${lead}　·　${tail}` : tail
-  el.classList.remove('hidden')
+  // A receipt or a conversation may still be open. Don't take focus or
+  // compete with its short-lived toast, even when it is in the top layer.
+  const el = document.createElement('aside')
+  el.id = 'milestone'
+  el.setAttribute('role','status')
+  const title = document.createElement('strong')
+  title.textContent = notices.join('　·　')
+  el.append(title,quiet ? '回访星章已补领，原来的手账仍在。' : '章末手账已自动收录，可以安心启程了。')
+  if (el.showPopover) el.popover = 'manual'
   clearTimeout(timer)
-  timer = setTimeout(() => el.classList.add('hidden'), 4800)
+  document.getElementById('milestone')?.remove()
+  document.body.append(el)
+  el.showPopover?.()
+  timer = setTimeout(() => el.remove(), 4800)
 }

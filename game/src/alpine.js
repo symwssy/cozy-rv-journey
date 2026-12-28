@@ -7,6 +7,7 @@ import {newLeg,restore,requirements,progress,reward,met,periods,hydrated,quietAv
 import {catalog,furnishings} from './outfit'
 import {walkingMap} from './walkingMap'
 import {photoStore} from './photos'
+import {tripKey as key,clearTripStorage} from './reset'
 import {group} from './studio'
 import {crossing} from './crossing'
 import {regions,numerals,points,icons} from './regions'
@@ -17,7 +18,6 @@ import {stall} from './stall'
 import {townLife} from './townLife'
 
 const $=id=>document.getElementById(id)
-const key='slow-road.alpine.v1'
 const pick=a=>a[Math.floor(Math.random()*a.length)]
 const sky={clear:'晴',rain:'雨',snow:'雪'}
 export function drawPool(d){
@@ -32,7 +32,7 @@ export function drawPool(d){
  return pool
 }
 export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capture,posture,setSound}){
- let saved
+ let saved,resetting=false
  try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
  const d=restore(saved||{})
  const region=()=>regions[d.chapter]
@@ -40,7 +40,8 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  const dialog=document.createElement('dialog');dialog.id='trail';document.body.append(dialog)
  const bar=document.createElement('div');bar.id='stopbar';document.body.append(bar)
  const close=()=>dialog.close()
- function menu(title,desc,choices=[],custom){
+ function menu(title,desc,choices=[],custom,showClose=true){
+  if(resetting)return
   f.closePanel()
   delete dialog.dataset.keepsake
   dialog.replaceChildren()
@@ -49,7 +50,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   add('h2',title);add('p',desc)
   custom?.(dialog)
   const row=add('div','');row.className='choices'
-  for(const [title,fn] of [...choices,['合上',close]]){
+  for(const [title,fn] of showClose?[...choices,['合上',close]]:choices){
    const b=document.createElement('button');b.textContent=title;b.onclick=()=>{close();fn();save()};row.append(b)
   }
   if(dialog.querySelector('.spread'))row.lastChild.textContent='收起'
@@ -57,7 +58,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   dialog.scrollTop=0
  }
  function save(){
-  if(!d.started||s.scene==='office')return
+  if(resetting||!d.started||s.scene==='office')return
   const before=d.pages.length,stars=d.stars[0]
   const notices=progress(d)
   const fresh=d.pages[before]
@@ -71,6 +72,43 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   try{localStorage.setItem(key,JSON.stringify({...d,photos:d.photos.map(p=>p.id?{id:p.id,run:p.run,chapter:p.chapter??0,place:p.place}:p)}))}catch{toast('本机储存空间不足，暂时无法存档。')}
  }
  window.addEventListener('pagehide',save)
+ // A different tab can also start a fresh journey using the reset URL.
+ window.addEventListener('storage',e=>{
+  if(!resetting&&e.storageArea===localStorage&&e.key===key&&e.newValue===null){
+   resetting=true
+   location.replace(location.pathname)
+  }
+ })
+ function resetEntry(back){
+  const button=document.createElement('button')
+  button.className='reset-trip'
+  button.textContent='清除存档重开'
+  button.onclick=()=>{
+   menu('清除存档重开？','此浏览器中的旅程进度、旅币、收藏、手账和全部照片都会永久删除，无法恢复。确定要从写字楼的雨夜重新开始吗？',[['取消',back],['确认清除并重开',resetTrip]],null,false)
+   dialog.querySelector('.choices button:last-child').className='danger'
+   dialog.querySelector('.choices button').focus()
+  }
+  if(dialog.querySelector('.wm-area'))dialog.querySelector('.choices button:last-child').before(button)
+  else dialog.append(button)
+ }
+ async function resetTrip(){
+  if(resetting)return
+  resetting=true
+  // Block the menu's trailing save(), timed saves and pagehide synchronously.
+  window.removeEventListener('pagehide',save)
+  dialog.replaceChildren('正在清除旅程和相册…')
+  dialog.oncancel=e=>e.preventDefault()
+  if(!dialog.open)dialog.showModal()
+  try{
+   await clearTripStorage()
+   location.replace(location.pathname)
+  }catch{
+   resetting=false
+   window.addEventListener('pagehide',save)
+   dialog.oncancel=null
+   menu('未能完成清除','请检查浏览器的本地存储权限，再试一次。',[['重新尝试清除',resetTrip]])
+  }
+ }
  const event=t=>{if(!d.events.includes(t))d.events.push(t);save()}
  const driving=v=>{s.isDriving=v;sync();save()}
  const display=group(rv)
@@ -244,7 +282,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    if(!d.ending&&at)choices.push(['回访'+r.town+' · 新的发现',()=>arrive(true)])
   }
   if(access.station)choices.push(['驿站星章',goals],['归乡百物志',()=>atlas()])
-  if(d.stars.some(Boolean)||quietPass(d))choices.push(['免费回访',revisit])
+  if(d.returnTrip||regions.some((_,i)=>i!==n&&routeOpen(d,i)))choices.push(['免费回访',revisit])
   if(d.finished&&!d.returnTrip)choices.push(['再走一次',()=>menu('再出发','带着图鉴、伙伴与手账重新出发。',[['确认再出发',replay]])])
   choices.push(['窗台与猫',care])
   if(access.journal)choices.push(['旅行手账',book])
@@ -265,6 +303,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
     const task=document.createElement('div');task.className='next-step'
     task.textContent=advice(d);el.append(task)
   })
+  resetEntry(route)
  }
  function advice(){
   if(d.ending)return '沿着石板路，推开家门。'
@@ -368,9 +407,10 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  }
  function guide(){
   menu(d.ending?'故乡':'步行图 · '+region().town,'选择地点走近，按 E 互动。还可走到邮差和老人身边聊天。',[['回车',home],['百物志',()=>atlas()],['旅行手账',book]],el=>walkingMap(el,{data:d,player,near,focus,go:i=>{close();go(i)},name:town.name,visible:town.visible}))
+  resetEntry(guide)
  }
  function tick(dt){
-  if(!d.started||s.scene==='office')return
+  if(resetting||!d.started||s.scene==='office')return
   document.body.classList.toggle('selling',!!counter.active)
   $('coins-readout').textContent=d.coins
   $('stars').textContent=(d.stars[d.chapter]?'★'.repeat(d.stars[d.chapter]):'☆')+' '+region().town+(d.station?' · '+periods[d.period]:'')
@@ -389,7 +429,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    d.km=Math.min(400*d.leg,d.km+s.currentSpeedKmh*dt/19.2)
    s.todayKm+=d.km-old
    s.fuel=100-(d.km-400*(d.leg-1))/4*(d.upgrades.tires?.9:1)
-   if(400*d.leg-d.km<=60&&!warning){warning=true;prepare();toast('前方'+region().town+' · 还有 '+Math.ceil(400*d.leg-d.km)+' 公里')}
+   if(400*d.leg-d.km<=60&&!warning){warning=true;prepare();toast('快到'+region().town+'了，路边已经能看见指示牌。')}
    if(400*d.leg-d.km>60)warning=false
    if(d.km>=400*d.leg)arrive()
    else if(Math.floor(old/160)!==Math.floor(d.km/160)){s.weather=[1,4].includes(Math.floor(d.km/160))?'rain':'clear';weather()}
@@ -451,6 +491,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(d.out&&d.station&&village)await outside();else home()
  }
  function photo(url){
+  if(resetting)return
   const id=crypto.randomUUID?.()||Date.now()+'-'+Math.random()
   const record={url,id,run:d.run,chapter:d.chapter,place:s.scene==='meadow'?region().town:region().name}
   d.photos.push(record)

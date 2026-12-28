@@ -4,7 +4,7 @@ body:not([data-scene=rv]) #drive-panel,body.selling #journey,
 body.selling #control-dock :is(.dock-group:first-child,.dock-group:last-child>:not(#btn-stall)),
 body.selling #top-hud :is(.brand-pill,button,.view-switch),
 body:is(:not(.expanded),.before-stop) :is(.view-switch,[data-panel=mixer],[data-panel=guest],#btn-window-open,#btn-curtain,#btn-fairy,#speed-slider),
-body.before-stop :is(.brand-pill,#trip-coins,#more,[data-panel=packing],[data-panel=craft],[data-panel=style]),
+body.before-stop :is(.brand-pill,#trip-coins,#more,[data-panel=packing],[data-panel=craft]),
 body.before-memory [data-panel=journal],body.before-stop.before-memory .memory-pair,
 body.before-decor [data-panel=style]{display:none}
 #top-hud{justify-content:space-between}
@@ -16,6 +16,15 @@ body.before-decor [data-panel=style]{display:none}
 #top-hud .trip-pill{gap:15px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
 #stars{font:600 14px "Microsoft YaHei",sans-serif;background:none;color:#ffe5aa;border:none;padding:11px 17px;cursor:pointer}
 #journey{top:67px;left:16px;width:245px}
+#journey.approach{
+ border-color:#ffda8a;
+ box-shadow:0 0 0 3px #ffc56238,0 4px 24px #74461640;
+ background:linear-gradient(130deg,#314534f5,#253c2de8)
+}
+#journey.approach #chapter-line{color:#ffe2a5;opacity:1;font-weight:600}
+@media(prefers-reduced-motion:no-preference){
+ #journey{transition:border-color .8s,box-shadow .8s}
+}
 #journey small{display:block;margin:4px 0}
 #journey #arrive{margin:3px auto 0}
 #control-dock{width:max-content;max-width:calc(100% - 26px);padding:8px 10px;max-height:38dvh;overflow-y:auto;scrollbar-width:thin}
@@ -24,6 +33,10 @@ body.before-decor [data-panel=style]{display:none}
 .memory-pair{display:flex}
 #control-dock button{font-size:13px;padding:8px 12px;white-space:nowrap}
 #control-dock .shortcut{color:#ffe5aa}
+#toast{width:max-content;max-width:calc(100vw - 28px);text-align:center;bottom:max(118px,calc(var(--dock-height,0px) + 22px))}
+#feature-drawer{bottom:calc(var(--dock-height,50px) + 20px);max-height:min(500px,calc(100dvh - var(--dock-height,50px) - 36px))}
+#sleep-overlay{padding-bottom:calc(var(--dock-height,50px) + 20px)}
+#sleep-overlay .sleep-card{max-width:min(420px,94vw);max-height:calc(100dvh - var(--dock-height,50px) - 36px);overflow-y:auto}
 #btn-audio::after{content:'声音'}
 #control-dock #btn-stall:not([hidden]),#control-dock #more[aria-expanded=true]{background:#ffd596;color:#41351d}
 #drive-panel{position:fixed;bottom:6vh;left:50%;transform:translateX(-50%);padding:14px 22px;border-radius:22px;z-index:32}
@@ -61,7 +74,6 @@ body.before-decor [data-panel=style]{display:none}
  #control-dock button{padding:7px 6px}
  #control-dock .dock-row{gap:5px}
  #control-dock .dock-group{display:contents}
- #feature-drawer{bottom:10px;max-height:85dvh}
  .mixer-row{grid-template-columns:110px minmax(40px,1fr) 35px;gap:5px;font-size:12px;padding:7px 4px}
  .mixer-row input{min-width:0}
 }

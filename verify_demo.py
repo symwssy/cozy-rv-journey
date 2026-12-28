@@ -23,6 +23,8 @@ def validate():
  assert '5' in state()['found'] and len(state()['photos'])==1
  shot('demo-stamp');esc()
  near('站棚');press('e');choose('保存环境声');esc()
+ d=state()
+ assert d['stars'][0]==1 and len(d['pages'])==1 and d['pages'][0]['distance']==400
  near('花院');press('e');choose('留种');esc()
  near('织物摊');press('e');choose('选两种')
  canvas=page.locator('.workshop canvas');canvas.scroll_into_view_if_needed()
@@ -52,10 +54,12 @@ def validate():
  choose('返回手账')
  choose('声音磁带');choose('回听采音');assert '正在回听' in shelf.inner_text()
  assert not page.locator('#trail input,#trail textarea,#trail [contenteditable]').count()
- esc();press('m');choose('后半程');click('#arrive');choose('立即加满');choose('收好这一程')
+ esc();press('m');choose('后半程');click('#arrive')
+ assert not page.locator('dialog[open]').count()
+ press('m');choose('立即加满');choose('翻开章末手账')
  d=state()
  assert d['mood']==2 and d['pages'][0]['photoCount']==1
- assert '织带' in d['pages'][0]['body']
+ assert '织带' in d['pages'][0]['body'] and d['pages'][0]['distance']==400 and len(d['pages'])==1
  shot('demo-bound')
  for label in ['横版 PNG','竖版 PNG']:
   with page.expect_download() as task:choose(label)

@@ -158,6 +158,7 @@ def run():
     choose("后半程")
     press("m")
     choose("前往下一站")
+    press("m")
     choose("从侧门下车")
     visit("寄信桌")
     choose("看看我留下")

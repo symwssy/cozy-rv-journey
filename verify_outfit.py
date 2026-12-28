@@ -24,7 +24,7 @@ try:
  click('[data-period="1"]')
  shot('finish-sit')
  roof('finish-day')
- goto('rv',station=1,km=400,build=0,coins=1400,mood=5)
+ goto('rv',station=1,km=400,build=0,coins=1400,mood=5,returnTrip={'chapter':4},decorOpen=True)
  shot('finish-start')
  for i in range(3):
   press('u');choose('请工匠');choose('委托');choose('确认施工')

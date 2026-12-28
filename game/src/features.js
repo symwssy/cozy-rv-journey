@@ -15,6 +15,7 @@ export class CozyFeaturesUI {
   }
   openPanel(panel) {
     if(this.hooks.trip().panel(panel))return
+    document.getElementById('toast').classList.add('hidden')
     this.activePanel = panel;
     document.querySelectorAll('.dock-tab').forEach((b) => b.classList.toggle('active', b.dataset.panel === panel));
     this.drawer.classList.remove('hidden');
@@ -38,7 +39,8 @@ export class CozyFeaturesUI {
     const playing=masterEnabled&&radioOn
     toggle.textContent=playing?'暂停电台':'播放电台'
     toggle.setAttribute('aria-pressed',String(playing))
-    this.drawerBody.querySelector('#mix-station').textContent=RADIO_STATIONS[stationIdx].name
+    const station=this.drawerBody.querySelector('#mix-station')
+    if(station.textContent!==RADIO_STATIONS[stationIdx].name)station.textContent=RADIO_STATIONS[stationIdx].name
     this.drawerBody.querySelectorAll('[data-ch]').forEach(input=>{
       const key=input.dataset.ch
       const level=Math.round(channels[key].level*100)
@@ -68,7 +70,7 @@ export class CozyFeaturesUI {
       }).join('')}
       <div style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-radius:12px;background:rgba(242,184,102,0.1);border:1px solid rgba(242,184,102,0.3);">
         <div>
-          <div style="font-weight:600;">📻 <span id="mix-station"></span></div>
+          <div style="font-weight:600;">📻 <span id="mix-station" aria-live="polite"></span></div>
           <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">拖动滑杆，调节车里的声音</div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
@@ -94,10 +96,7 @@ export class CozyFeaturesUI {
     });
 
     document.getElementById('mix-master').onclick=()=>this.hooks.setSound(!this.hooks.audio.masterEnabled)
-    document.getElementById('mix-next-radio').addEventListener('click', () => {
-      const next = this.hooks.tuneRadio();
-      this.hooks.showToast(`📻 已调频至：${next.name}`);
-    });
+    document.getElementById('mix-next-radio').onclick=this.hooks.tuneRadio
     document.getElementById('mix-toggle-radio').addEventListener('click', () => {
       const {audio}=this.hooks
       audio.radioOn=!(audio.masterEnabled && audio.radioOn)

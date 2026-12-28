@@ -8,7 +8,8 @@ const introEntries = new Set([
 export function hudAccess(d) {
   const legacy = d?.hudVersion !== 1 || d.run > 1 || d.chapter > 0
   const station = legacy || d.station > 0 || d.visit > 0 || d.leg > 1
-  const journal = legacy || d.photos?.length > 0 || Object.keys(d.found ?? {}).length > 0 ||
+  // A quiet trip can produce a chapter page without a photo or a discovery.
+  const journal = legacy || d.pages?.length > 0 || d.photos?.length > 0 || Object.keys(d.found ?? {}).length > 0 ||
     !!d.events?.some(entry => entry && !introEntries.has(entry))
   const decor = legacy || !!d.decorOpen || d.coins >= 40 || d.stars?.[0] > 0
   return {legacy, station, journal, decor}

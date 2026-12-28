@@ -68,7 +68,9 @@ def portal():
  print('Mouse-only tunnel exit passed',flush=True)
 def milestones():
  goto('rv',km=800,station=2,leg=2,met=True,sales=1,coins=40,pool=[1,2,3],taken=[1],found={'1':'桥边'})
- press('m');choose('收好这一程')
+ press('m')
+ assert '安静看风景' in page.locator('#trail').inner_text()
+ choose('驿站星章')
  assert page.locator('.star-card').count() and len(state()['pages'])==0
  press('Escape');g.camera('sleep');click('#btn-wake-up')
  assert '不用请假' in page.locator('#trail').inner_text()
@@ -79,7 +81,7 @@ def milestones():
  assert state()['period']==3 and state()['taken']==[1]
  goto('rv',km=800,station=2,leg=2,met=True,sales=2,salesS=2,coins=0,
       made='手编织带',decor=['0-shell'],found={str(i):'第 1 程 · 步行时' for i in range(6)})
- press('m');choose('收好这一程');frames(3)
+ press('m');choose('翻开章末手账');frames(3)
  assert state()['stars'][0]==3 and state()['coins']==100
  press('Escape');load()
  assert state()['coins']==100 and len(state()['pages'])==1

@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {chapterSummary,payload,validCaption} from './game/src/postscript.js'
-import {enterChapter,progress,restore,snapshot} from './game/src/progress.js'
+import {enterChapter,progress,restore,snapshot,quietAvailable,leaveQuietly,routeOpen} from './game/src/progress.js'
 import {regions} from './game/src/regions.js'
 
 // Resolve the same extensionless imports as Vite. No rendering is needed to
@@ -63,6 +63,59 @@ test('legacy saves restore current progress when revisiting, correcting early S5
 const hand='在朵央的摊上亲手做了手编织带（松绿和落日）'
 const host='请朵央代做了手编织带（姜黄和湖蓝）'
 const cup='在铃溪镇第1次出杯，我亲手做了一杯经典手冲咖啡，从房车窗边递给朵央'
+test('either conversation or two finds plus two sales bind one first-stop page',()=>{
+ for(const condition of [{met:true},{found:{0:'牧场',1:'桥边'}}]){
+  const d=restore({started:true,station:1,km:400,sales:1,...condition})
+  progress(d)
+  assert.deepEqual([routeOpen(d),d.coins,d.pages.length,d.mood],[false,0,0,1])
+  d.sales++
+  progress(d)
+  assert.deepEqual([routeOpen(d),d.coins,d.pages.length,d.mood,d.stars[0]],[true,40,1,2,1])
+  assert.deepEqual([d.pages[0].distance,d.pages[0].mood,d.pages[0].quiet],[400,2,false])
+  const after=reload(d)
+  progress(after)
+  assert.deepEqual([after.coins,after.pages.length,after.stars[0]],[40,1,1])
+ }
+ const d=restore({started:true,station:1,km:400,sales:2,found:{0:'牧场'}})
+ progress(d)
+ assert.equal(d.pages.length,0)
+})
+test('a later craft, find or photo updates the same page at its original distance',()=>{
+ const d=restore({started:true,station:1,km:400,sales:2,met:true,events:[cup]})
+ progress(d)
+ const early=d.pages[0]
+ Object.assign(d,{station:2,leg:2,km:800,made:'手编织带',maker:'player'})
+ d.events.push(hand)
+ d.found[3]='第 1 程 · 站棚'
+ d.photos.push({run:1,chapter:0},{run:2,chapter:0})
+ progress(d)
+ early.body='迟到的旧配文'
+ assert.match(d.pages[0].body,/亲手做了手编织带/)
+ assert.equal(d.pages[0].found[3],d.found[3])
+ assert.deepEqual([d.pages.length,d.pages[0].distance,d.pages[0].photoCount,d.coins],[1,400,1,40])
+})
+test('quiet passage at 800km is free and permits earning a single star on return',()=>{
+ const d=restore({started:true,station:1,km:400})
+ assert.equal(leaveQuietly(d),false)
+ Object.assign(d,{leg:2,station:2,km:799})
+ assert.equal(quietAvailable(d),false)
+ d.km=800
+ assert.ok(leaveQuietly(d))
+ assert.equal(leaveQuietly(d),false)
+ progress(d)
+ assert.deepEqual([routeOpen(d),d.coins,d.stars[0],d.mood,d.pages.length],[true,0,0,2,1])
+ assert.doesNotMatch(d.pages[0].body,/朵央|相机|拍下|咖啡|织带/)
+ const page=structuredClone(d.pages[0])
+ snapshot(d);enterChapter(d,1)
+ const back=reload(d)
+ assert.deepEqual([routeOpen(back,0),back.stars[0],back.mood],[true,0,2])
+ snapshot(back);enterChapter(back,0)
+ Object.assign(back,{returnTrip:{chapter:1},met:true,sales:2})
+ progress(back);progress(back)
+ assert.equal(reload(back).coins,40)
+ assert.equal(back.stars[0],1)
+ assert.deepEqual(back.pages,[page])
+})
 test('a handmade ribbon survives competing memories and the provider limit',()=>{
  const d=restore({started:true,km:400,visit:1,posted:'明信片',events:[cup,host,'收养了橘猫',
   ...Array.from({length:50},(_,i)=>'在小镇里散步 '+i),hand],

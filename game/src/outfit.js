@@ -1,5 +1,4 @@
 import {regions} from './regions'
-import {moods} from './progress'
 import {group,block,disk,egg,cord,sheet,lettering,bronze,PI,light,batch} from './studio'
 import {flowers} from './keepsakes'
 import {finishes} from './willow/finishes'
@@ -32,7 +31,8 @@ const phases=[
  ['星空梦想房车',550,'卧铺上方的星光天窗、车顶花箱与实木展柜。']
 ]
 export function catalog({data:d,menu,event,toast,audio,save,updateHome,reflect}){
- const title=()=>regions[d.chapter].town+'　·　'+d.coins+' 旅币　·　'+moods[d.mood]
+ const title=()=>regions[d.chapter].town+'　·　'+d.coins+' 旅币'
+ const reached=()=>Math.max(d.chapter,d.returnTrip?.chapter??0)
  function buy(name,cost,apply,back,hard=false){
   if(d.coins<cost)return menu(name,'还差 '+(cost-d.coins)+' 旅币，可以去窗边招待几位客人。',[['返回目录',back]])
   menu(name,'花费 '+cost+' 旅币，余下 '+(d.coins-cost)+' 旅币。',[['确认'+(hard?'施工':'购买'),()=>{
@@ -49,7 +49,7 @@ export function catalog({data:d,menu,event,toast,audio,save,updateHome,reflect})
   const entries=[]
   for(const [k,v,c,name,note,gate=0] of equipment){
    if(v===3&&d.upgrades[k]<2)continue
-   const owned=d.upgrades[k]>=v,locked=gate>=d.mood
+   const owned=d.upgrades[k]>=v,locked=!owned&&gate>reached()
    entries.push([(owned?'✓ ':locked?'◇ ':'')+name+(!owned?' · '+c:''),()=>menu(name,note+(locked?'\n从第 '+(gate+1)+' 章开放。':''),[
     ...(!owned&&!locked?[['选购 · '+c+' 旅币',()=>buy(name,c,()=>d.upgrades[k]=v,tools)]]:[]),['返回设备',tools]])])
   }
@@ -57,7 +57,7 @@ export function catalog({data:d,menu,event,toast,audio,save,updateHome,reflect})
  }
  function builder(){
   const next=phases[d.build],ready=d.mood>=d.build+2&&d.station
-  const text=next?next[2]+'\n'+(!d.station?'请在驿站停靠后联系工匠。':!ready?'等到「'+moods[d.build+2]+'」时再来。':'施工费 '+next[1]+' 旅币'):'躺在床上抬头，天上的星子也住进了房车。'
+  const text=next?next[2]+'\n'+(!d.station?'请在驿站停靠后联系工匠。':!ready?'再走一程，工匠会备好下一批材料。':'施工费 '+next[1]+' 旅币'):'躺在床上抬头，天上的星子也住进了房车。'
   menu(next?.[0]||'改装完成',title()+'\n'+text,[...(next&&ready?[['委托工匠 · '+next[1],()=>buy(next[0],next[1],()=>d.build++,open,true)]]:[]),['返回目录',open]])
  }
  function decorate(){
@@ -80,8 +80,9 @@ export function catalog({data:d,menu,event,toast,audio,save,updateHome,reflect})
   })
  }
  function open(){
-  menu('改造目录',title()+'\n咖啡机 '+d.upgrades.coffee+' 级　·　延伸吧台 '+d.upgrades.bar+' 级　·　硬装 '+d.build+' / 3',[
-   ['设备升级',tools],['涂料与软装',decorate],['请工匠改装',builder],
+  const artisan=reached()>0||d.build>0
+  menu('改造目录',title()+'\n咖啡机 '+d.upgrades.coffee+' 级　·　延伸吧台 '+d.upgrades.bar+' 级'+(artisan?'　·　硬装 '+d.build+' / 3':''),[
+   ['设备升级',tools],['涂料与软装',decorate],...(artisan?[['请工匠改装',builder]]:[]),
    ['制饮难度 · '+(d.relaxed?'轻松慢享':'标准'),()=>{d.relaxed=!d.relaxed;save();open()}]
   ])
  }

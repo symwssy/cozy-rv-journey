@@ -13,16 +13,30 @@ const afterChapter=[2,3,4,4,5]
 export const quietPass=(d,n=0)=>n===0&&!!d.pages[chapterPage(d,n)]?.quiet
 export const routeOpen=(d,n=d.chapter)=>d.stars[n]>0||quietPass(d,n)
 export const quietAvailable=d=>d.chapter===0&&d.cruise&&d.station===2&&d.km>=800&&!d.returnTrip&&!routeOpen(d)
-export const canBindPasture=d=>d.chapter===0&&d.cruise&&d.station>0&&chapterPage(d)<0
+const canBindPasture=d=>d.chapter===0&&d.cruise&&d.station>0&&chapterPage(d)<0
+function pasturePage(d,quiet,km=d.km){
+ return {...chapterSummary({...d,km}),quiet,made:d.made,maker:d.maker,automatic:true}
+}
 function bindPasture(d,quiet){
- const page=chapterSummary(d)
- Object.assign(page,{quiet,made:d.made,maker:d.maker,automatic:true})
+ d.mood=Math.max(d.mood,afterChapter[0])
+ const page=pasturePage(d,quiet)
  if(quiet){
-  d.mood=Math.max(d.mood,afterChapter[0])
   page.title='雪线下的慢车'
   page.body='在铃溪镇停过两次，窗外的山影一点点拉长。'+(page.photoCount?'我拍下了路上的风景。':'')+'我在车里安静地看了一会儿。走过八百公里，才发觉今天没看过几次表。'
  }
  d.pages.push(page)
+}
+// A first-stop page can precede a workshop visit or a photo. Preserve the
+// milestone distance and replace the object so a slow caption can't overwrite it.
+function updatePasturePage(d){
+ if(d.chapter!==0||d.returnTrip)return
+ const index=chapterPage(d),page=d.pages[index]
+ if(!page?.automatic||page.quiet)return
+ if(page.made!==d.made||page.maker!==d.maker||
+    Object.keys(page.found??{}).length!==Object.keys(d.found).length||
+    page.photoCount!==d.photos.filter(p=>(p.run??1)===d.run&&(p.chapter??0)===0).length){
+  d.pages[index]=pasturePage(d,false,page.distance)
+ }
 }
 export function leaveQuietly(d){
  if(!quietAvailable(d)||!canBindPasture(d))return false
@@ -110,6 +124,7 @@ export function progress(d){
  // Create the page and award the star in one save, whichever of the
  // conversation, discoveries or sales supplied the final requirement.
  if(canBindPasture(d)&&(d.stars[0]>0||met(requirements(d,0)[0].slice(0,-1))))bindPasture(d,false)
+ else updatePasturePage(d)
  for(let n=0;n<5;n++){
   const a=chapters(d,n)
   if(!a)continue

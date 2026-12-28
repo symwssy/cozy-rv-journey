@@ -8,6 +8,7 @@ def walkto(label):
  print('walkto',label,page.locator('#target').text_content(),flush=True)
 def enter():
  click('#arrive')
+ press('m')
  choose('从侧门下车')
  page.wait_for_selector('[data-scene=meadow]',timeout=60000)
  frames(3)
@@ -66,7 +67,8 @@ def verify():
   choose('后半程');frames(4)
   if n in [0,2,4]:shot('ride-'+str(n))
   click('#arrive')
-  choose('立即加满');choose('收好这一程');shot('book-'+str(n))
+  press('m');choose('立即加满')
+  choose('翻开章末手账' if n==0 else '收好这一程');shot('book-'+str(n))
   assert len(state()['pages'])==n+1 and state()['stars'][n]>=1
   assert not page.locator('#trail input,#trail textarea,#trail [contenteditable=true]').count()
   dismiss();click('[data-panel=map]')

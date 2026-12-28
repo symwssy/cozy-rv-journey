@@ -8,7 +8,8 @@ art=root/'checks'
 art.mkdir(exist_ok=True)
 pw=sync_playwright().start()
 browser=pw.chromium.launch(channel="chrome",headless=True,args=['--enable-unsafe-swiftshader','--no-first-run'])
-page=browser.new_page(viewport={'width':1280,'height':720})
+context=browser.new_context(viewport={'width':1280,'height':720})
+page=context.new_page()
 page.set_default_timeout(16000)
 errors=[]
 def error(message):
@@ -112,7 +113,7 @@ def tour():
  for mode in ['sit','sketch','close','sleep']:
   camera(mode);shot('12-'+mode)
  camera('full');press('h')
- click('#arrive');choose('从侧门下车')
+ click('#arrive');click('#arrive')
  page.wait_for_selector('body[data-scene=meadow]',timeout=40000)
  shot('13-town');click('#stopbar button:first-child');shot('14-map');read()
 def menus():

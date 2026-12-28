@@ -371,3 +371,23 @@ body[data-scene=meadow] #target:after{display:none}
 #trail:has(.spread) button{color:#345648}
 #btn-stall[hidden]{display:none}
 #btn-stall:not([hidden]){background:#ae582f;color:#fff8d8}
+#trail button.reset-trip {
+ display:block;margin:20px auto 0;padding:7px 15px;color:#94523e;
+ border:1px solid #c99b80;background:transparent;font-size:13px
+}
+#trail .choices button.reset-trip {margin:0 0 0 auto}
+#trail:has(.wm-area)>.choices button.reset-trip + button {margin-left:0}
+#trail button.reset-trip:hover,#trail button.reset-trip:focus-visible {
+ background:#91432f;color:#fff7e6
+}
+#trail .choices button.danger {background:#99472e;color:#fff7e6}
+#trail .choices button.danger:hover {background:#733421}
+#milestone {
+ position:fixed;inset:max(12px,env(safe-area-inset-top)) 0 auto;margin:0 auto;
+ width:fit-content;max-width:min(92vw,560px);box-sizing:border-box;z-index:200;
+ padding:10px 20px;pointer-events:none;text-align:center;line-height:1.6;
+ border-radius:14px;border:1px solid #e8ca8c;background:#203f37f5;color:#fffae6;
+ box-shadow:0 6px 28px #0a251e40;font-size:14px
+}
+#milestone strong {display:block;color:#ffdc91;letter-spacing:.04em}
+@media(max-width:500px){#milestone{padding:8px 12px;font-size:12px}}

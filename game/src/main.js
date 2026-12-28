@@ -117,6 +117,8 @@ function setCameraPosture(mode, silent = false) {
 
   if(mode==='sleep'&&!canRest())return false
   if(state.manual&&mode!=='drive'&&state.scene==='rv'&&trip.intro)mode='drive'
+  if(mode==='drive'||mode==='sleep')features.closePanel()
+  if(mode==='drive'&&state.zenMode)toggleZen()
   state.camMode = mode;
   keys.clear();
   if(mode==='full')walker.copy(CAM_POSTURES.full.pos);
@@ -220,7 +222,7 @@ function trigger3DInteraction(type, screenX, screenY) {
     case 'radio': {
       const st = tuneRadio();
       spawnFloatingFx(fxX, fxY, ['🎵', '📻', '🎶']);
-      showToast(`📻 调频至 ${st.name}`);
+      if(features.activePanel!=='mixer')showToast(`📻 调频至 ${st.name}`);
       break;
     }
     case 'curtain':
@@ -247,7 +249,6 @@ const features = new CozyFeaturesUI({
   tuneRadio,
   world,
   state,
-  showToast,
   visit: id=>story.visit(id),
   trip:()=>trip,
   setWeather: w => {state.weather = w},
@@ -312,6 +313,11 @@ document.querySelectorAll('[data-cam]').forEach((btn) => {
 
 const driveToggleBtn = document.getElementById('btn-drive-toggle');
 const speedSlider = document.getElementById('speed-slider');
+// The dock wraps differently as memories, stop actions and upgrades appear.
+new ResizeObserver(([entry])=>{
+  const height=entry.borderBoxSize?.[0]?.blockSize??entry.target.offsetHeight
+  document.body.style.setProperty('--dock-height',height+'px')
+}).observe($('control-dock'))
 
 function syncHud(){
   const {station,journal,decor}=hudAccess(trip.data)
@@ -322,6 +328,7 @@ function syncHud(){
 
 function syncDriveButton() {
   if(state.isDriving&&state.camMode==='sleep')setCameraPosture('full',true)
+  speedSlider.hidden=trip.parked
   if(!state.isDriving)state.currentSpeedKmh=0;
   else if(!state.targetSpeedKmh){speedSlider.value='32';state.targetSpeedKmh=32}
   driveToggleBtn.classList.toggle('active', state.isDriving);
@@ -403,7 +410,7 @@ function tuneRadio(){
 }
 $('btn-audio').onclick=()=>{
   setSound(!audio.masterEnabled)
-  showToast(audio.masterEnabled?'已开启旅途声音':'已静音')
+  if(features.activePanel!=='mixer')showToast(audio.masterEnabled?'已开启旅途声音':'已静音')
 }
 prologueSound.onclick=()=>setSound(!audio.masterEnabled)
 // Chrome may suspend Web Audio until an actual gesture. A manual mute wins.
