@@ -227,6 +227,7 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
   add(price,'small','',breakdown(bill))
  }
  function orders(){
+  shop.setClosing(closing)
   bar.replaceChildren()
   const person=selected
   const copy=add(bar,'div','stall-copy')

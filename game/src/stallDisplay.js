@@ -72,21 +72,22 @@ export function stand(parent){
  sheet(board,plate,0,0,.032,.584,.311)
  batch(board)
  const closeSign=group(board,0,-.278,.024,'stallClose')
- const closeLabel=painted(560,122,(c,w,h)=>{
+ const statusLabel=(text,color)=>painted(560,122,(c,w,h)=>{
   c.fillStyle='#ffedc3';c.fillRect(0,0,w,h)
-  c.fillStyle='#903e27';c.textAlign='center';c.textBaseline='middle'
-  c.font='bold 72px Microsoft YaHei';c.fillText('今日打烊',w/2,h/2+4)
+  c.fillStyle=color;c.textAlign='center';c.textBaseline='middle'
+  c.font='bold 72px Microsoft YaHei';c.fillText(text,w/2,h/2+4)
   for(const x of [54,w-54]){
    c.beginPath();c.arc(x,h/2,9,0,PI*2);c.fill()
   }
  })
  block(closeSign,hide,0,0,0,.498,.122,.023,.011)
- sheet(closeSign,closeLabel,0,0,.012,.468,.102)
  for(const x of [-.198,.198]){
   cord(closeSign,bronze,.005,[[x,.049,0],[x,.099,0],[x,.134,0]])
   disk(closeSign,bronze,x,.049,.014,.009,.009).rotation.x=PI/2
  }
  batch(closeSign)
+ const openLabel=statusLabel('营业中',green),closeLabel=statusLabel('今日打烊','#903e27')
+ const status=sheet(closeSign,openLabel,0,0,.012,.468,.102)
  const syrup=group(accessories,1.917,counterY,-1.184)
  for(let j=0;j<3;j++){
   const z=(j-1)*.146,h=[.248,.281,.219][j]
@@ -186,6 +187,7 @@ export function stand(parent){
  batch(awning);batch(shelf);batch(root)
  const service=serving(root)
  return {root,board,closeSign,service,
+  setClosing(closing){status.material=closing?closeLabel:openLabel},
   setup(level,count){
    const large=level>=2
    awning.visible=large;patio.visible=level>=3;syrup.visible=large

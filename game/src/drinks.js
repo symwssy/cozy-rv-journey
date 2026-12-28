@@ -381,6 +381,7 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
    reflectCup()
   }
   leave()
+  if(store&&refs.stallOpen)refs.stallOrder?.readyDrink(name)
   if(!store&&!refs.stallOpen&&hot(name)){posture('mug',true);state.sip=1.9}
   const title=recipeFor(data,name,cup).title
   toast(store?title+'已收入保温箱 · '+have(name)+' 杯':hot(name)?'旧杯又暖了。慢慢喝一口。':'抿一口'+title+'，果香还留在舌尖。')

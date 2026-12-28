@@ -79,10 +79,35 @@ def coffee():
     print("Window, held bean plate, keyboard mill, heat and prep, bloom, drag and reload passed.")
 
 
+def carry_over():
+    name = "手冲咖啡"
+    cup = dict(grade="A", mods=[], readings={"serve": 84})
+    goto("rv", station=1, km=400, coins=0, brew=dict(pending=dict(name=name, cup=cup)))
+    press("f")
+    page.wait_for_selector(".stall-brew")
+    assert not page.locator(".stall-serve").count()
+    click(".stall-brew")
+    click(".brew-stock")
+    page.wait_for_selector('.stall-serve[data-drink="0"]')
+    assert state()["drinks"][name] == 1 and not state()["brew"].get("pending")
+    shot("window-open")
+    click(".stall-close")
+    shot("window-closing")
+    click(".stall-stay")
+    shot("window-reopen")
+    press("e")
+    page.wait_for_selector(".stall-receipt")
+    assert state()["sales"] == 1 and not state()["drinks"].get(name)
+    print("Pending cup available immediately. Closing and cancelling kept the order.")
+
+
 if __name__ == "__main__":
+    import sys
     try:
         page.set_default_timeout(15000)
-        coffee()
+        if "pending" not in sys.argv:
+            coffee()
+        carry_over()
         assert not errors, errors
     except Exception:
         page.screenshot(path=art / "window-error.jpg", quality=90)
