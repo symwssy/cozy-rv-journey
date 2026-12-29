@@ -514,7 +514,9 @@ function animate(){
   const tunnel=trip.intro&&trip.km>=7.4
   if(trip.intro)audio.prologue(tunnel?'tunnel':'road')
   backdrop(dt,worldCamera,s.chapter,tunnel?'clear':s.weather,trip.evening,trip.period,trip.intro&&trip.km<10.85)
-  glass.uniforms.clock.value=t;glass.uniforms.wet.value=s.weather==='rain'&&!tunnel?1:0
+  glass.uniforms.clock.value=t
+  const wet=s.weather==='rain'&&!tunnel?1:0
+  glass.uniforms.wet.value=trip.intro?wet:THREE.MathUtils.damp(glass.uniforms.wet.value,wet,1.5,dt)
   curtain=THREE.MathUtils.damp(curtain,s.curtainsClosed?0:1,7,dt)
   r.setCurtain(curtain)
   if(!trip.selling)r.sash.rotation.z=THREE.MathUtils.damp(r.sash.rotation.z,s.windowOpen?.47:0,8,dt)

@@ -88,6 +88,9 @@ def start(replay=False):
   press('e')
  target('exit')
  scene_shot('03-exit')
+ click('#target')
+ page.locator('#toast').filter(has_text='WASD').wait_for()
+ assert page.locator('body').get_attribute('data-scene')=='office'
  page.keyboard.down('d')
  try:page.wait_for_function("()=>document.querySelector('#task').textContent.includes('沿着过道')",timeout=13000)
  finally:page.keyboard.up('d')

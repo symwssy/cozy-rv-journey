@@ -682,7 +682,10 @@ export function workbench(anchor,data){
   machine.visible=espresso||filter&&upgrades.coffee>=2
   gear.boiler.visible=upgrades.coffee===2
   gear.body.visible=gear.socket.visible=needle.visible=!gear.boiler.visible
-  machine.position.z=espresso?-.138:-.176
+  // Park the boiler behind the cup. Fold the wand sideways, clear of both
+  // the filter rim and the cup. Extraction still lines up with the moving mug.
+  machine.position.set(espresso?.012:.148,0,-.138)
+  wand.rotation.y=espresso?0:1.28
   head.visible=espresso&&!gear.boiler.visible
   head.rotation.y=PI*(1-tamp)*.41
   needle.rotation.z=1.94-(action==='tamp'?tamp*3.12:4.05*bell(extract,.38,.83))

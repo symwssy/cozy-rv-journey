@@ -289,6 +289,7 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   detail.textContent=message||info[1]
   if(m?.boosted&&!message)detail.textContent='压粉正好，理想萃取时间前后各放宽 2 秒'
   if(id==='art'&&choice===pastureLatte&&data.chapter===0&&data.stars?.[0]>=2){
+   if(s.pattern==='flower'&&!message&&!actionTimer)detail.textContent='朵央和绫姨都认得这朵格桑花。按住注入奶泡，绿区松手。'
    for(const [key,label] of [['heart','♡ 心形'],['flower','✿ 牧场花纹']]){
     const chip=button(aside,'brew-pattern',label,()=>{
      s.pattern=key;refresh();save()
@@ -313,8 +314,11 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
    band(screen.good,m.good)
    band(screen.sweet,m.sweet)
    screen.band.textContent='理想 '+m.sweet.join('–')+m.unit
-   b.textContent=actionTimer?(id==='heat'?'提壶离火':id==='infuse'?'停止焖煮':'停下'):
-     (id==='heat'?'点火烧水':id==='infuse'?'注水焖煮':(s.progress?'继续':'开始')+info[0])
+   if(info[2]==='toggle'){
+    b.textContent=id==='heat'?(actionTimer?'提壶离火':'点火烧水'):(actionTimer?'停止焖煮':'注水焖煮')
+   }else{
+    b.textContent=actionTimer?(held?'松手停止':'点按停止'):'按住'+(id==='brew'?'注水':info[0])
+   }
    const extra=parallel()
    if(extra&&actionTimer){
     const alt=button(aside,'brew-parallel',prep?'正在准备…':prepFor[extra]+' · Q',secondary)
@@ -546,6 +550,7 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   const elapsed=clock()-held.start
   held=null
   if(elapsed>.22)stop()
+  else if(actionTimer&&screen?.measure)screen.button.textContent='点按停止'
  }
  function previewCup(name,cup){preview=name?{name,cup}:null}
  refs.kitchen={targets:bench.targets,preview:previewCup}

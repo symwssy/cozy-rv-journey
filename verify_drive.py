@@ -20,6 +20,8 @@ def drive():
  page.keyboard.down('w')
  page.wait_for_function("()=>parseInt(document.querySelector('#drive-panel strong').textContent)>37")
  page.keyboard.up('w');page.keyboard.down('a');frames(6);page.keyboard.up('a')
+ page.locator('#toast').filter(has_text='明早的闹钟').wait_for(timeout=140000)
+ page.screenshot(path=g.art/'drive-bridge.jpg',quality=94)
  until(8)
  assert state()['km']==0 and state()['fuel']==100 and state()['mood']==0
  shot('drive-tunnel')
@@ -66,6 +68,21 @@ def portal():
  assert state()['cruise'] and state()['fuel']==100
  assert page.locator('#btn-audio').get_attribute('aria-pressed')=='true'
  print('Mouse-only tunnel exit passed',flush=True)
+def snowfall():
+ # The second leg crosses the high pass. No menu or weather override.
+ goto('rv',km=478,leg=2,drive=True,fuel=80)
+ g.camera('sit')
+ page.wait_for_function("JSON.parse(localStorage.getItem('slow-road.alpine.v1')).weather==='snow'")
+ frames(34)
+ shot('drive-snow')
+ load()
+ assert state()['weather']=='snow'
+ goto('rv',km=638,leg=2,drive=True,fuel=42,weather='snow')
+ g.camera('sit')
+ page.wait_for_function("JSON.parse(localStorage.getItem('slow-road.alpine.v1')).weather==='rain'")
+ frames(34)
+ shot('drive-sleet')
+ print('Pasture pass snow, reload and downhill rain passed',flush=True)
 def milestones():
  goto('rv',km=800,station=2,leg=2,met=True,sales=1,coins=40,pool=[1,2,3],taken=[1],found={'1':'桥边'})
  press('m')
@@ -98,7 +115,7 @@ def milestones():
  print('Stars, free revisit, rest and save passed',flush=True)
 try:
  import sys
- for key in sys.argv[1:] or ['drive','legacy','portal','milestones']:
+ for key in sys.argv[1:] or ['drive','legacy','portal','snowfall','milestones']:
   globals()[key]()
  assert not g.errors,g.errors
 except Exception:

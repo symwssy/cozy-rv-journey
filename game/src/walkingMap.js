@@ -223,9 +223,9 @@ export function walkingMap(host,{data,player,near,focus,go,name,visible}){
   node.onpointerenter=node.onfocus=()=>highlight(i)
   node.onpointerleave=node.onblur=()=>highlight(-1)
  }
- for(const i of targets){
+ for(const [order,i] of targets.entries()){
   const [x,z]=points[i],[cx,cy]=xy(x,z),[sx,sy]=pinOffset[i]
-  const title=name(i),num=String(i>12?i-1:i+1).padStart(2,'0')
+  const title=name(i),num=String(order+1).padStart(2,'0')
   const cls=(near===i?' wm-near':'')+(focus===i?' wm-focus':'')+(ready(i)?' wm-clue':'')
   const pin=el(dots,'button','wm-pin'+cls)
   pin.style.left=(cx+sx)*100/W+'%';pin.style.top=(cy+sy)*100/H+'%'

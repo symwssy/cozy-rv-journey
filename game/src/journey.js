@@ -86,7 +86,7 @@ export function journey({trip,audio,state,features,world,time,changeRoute,onChan
     if(id!==current()[0])return toast('先'+current()[1]+'。')
     if(id!=='rise'){
       if(lookAtTarget)return lookAtTarget()
-      if(!near)return toast('再靠近一点。')
+      if(!near)return toast(id==='exit'?'按 WASD 移动，沿右侧绿灯走到玻璃门前，再按 E 推门。':'再靠近一点。')
     }
     marker.hidden=true
     byId('hover-hint').classList.add('hidden')
@@ -109,13 +109,14 @@ export function journey({trip,audio,state,features,world,time,changeRoute,onChan
     if(done==='exit')return depart()
     if(done)next()
     if(modal())return
-    const [id,title,hint]=current(),anchor=place.anchors[id]
+    const [id,title]=current(),anchor=place.anchors[id]
     const projected=anchor.clone().project(camera)
     const off=projected.z>1||Math.abs(projected.x)>.91||Math.abs(projected.y)>.83
     const atDoor=id==='exit'&&Math.abs(pos.x-anchor.x)<.86&&Math.abs(pos.z-anchor.z)<1.97
     near=id==='rise'||(id==='exit'?atDoor:pos.distanceTo(anchor)<1.85&&!off)
     if(id==='exit'){
-      const text=atDoor?'推开门吧。':Math.abs(pos.x-anchor.x)<.48?'沿着过道，往玻璃门走。':hint
+      const text=atDoor?'推开门吧。':Math.abs(pos.x-anchor.x)<.48?'沿着过道，按 W 往玻璃门走。':
+       pos.x>anchor.x?'往左走一点，回到亮着绿灯的过道。':'按 D 往右走，绕过工位隔板。'
       if(byId('task').textContent!==text)byId('task').textContent=text
     }
     lookAtTarget=off&&!near?()=>{

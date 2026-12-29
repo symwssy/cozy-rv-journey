@@ -44,6 +44,7 @@ def brew(level):
     shot(f"latte-{level}-queue")
     click(".stall-brew")
     s = wait_step(name, "load")
+    assert page.locator(".brew-advance").inner_text()=="按住称豆"
     assert s["actions"] == ["load","grind"] + (["tamp"] if high else []) + ["extract","milk","steam","art"]
     for step in s["actions"]:
         if step == "milk":
@@ -60,6 +61,7 @@ def brew(level):
             if high:
                 chips.last.click()
                 assert chips.last.get_attribute("aria-pressed") == "true"
+                assert "格桑花" in page.locator(".brew-detail").inner_text()
                 page.set_viewport_size(dict(width=320, height=688))
                 shot("latte-narrow")
                 assert page.evaluate("""() => {

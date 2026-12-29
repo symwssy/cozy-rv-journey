@@ -28,6 +28,7 @@ def coffee():
     wait_step(name, "water")
     click(".brew-advance")
     wait_step(name, "heat")
+    assert page.locator(".brew-advance").inner_text()=="点火烧水"
     page.locator(".brew-advance").evaluate("b=>{b.click();b.click()}")
     stage = wait_step(name, "heat")
     assert "heat" not in stage["readings"] and "继续" in page.locator(".brew-detail").inner_text()
@@ -51,9 +52,11 @@ def coffee():
     advance()
     shot("window-bloom")
     wait_step(name, "brew")
+    assert page.locator(".brew-advance").inner_text()=="按住注水"
     advance()
     assert 215 <= stop_at() <= 245
     wait_step(name, "serve")
+    assert page.locator(".brew-advance").inner_text()=="按住装杯"
     advance()
     assert 80 <= stop_at() <= 90
     page.wait_for_selector('.stall-serve[data-drink="0"]')

@@ -444,7 +444,11 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
     if(s.fuel===100){audio.playSfx('chime');sync();save();if(fill&&dialog.open)route()}
    }
   }else if(!d.cruise){
-   if(s.isDriving&&!dialog.open)d.introKm=Math.min(12,d.introKm+s.currentSpeedKmh*dt/180)
+   if(s.isDriving&&!dialog.open){
+    const before=d.introKm
+    d.introKm=Math.min(12,before+s.currentSpeedKmh*dt/180)
+    if(before<5.9&&d.introKm>=5.9)toast('明早的闹钟……好像可以关掉了。')
+   }
    if(d.introKm>=12)unlock()
   }else if(s.isDriving&&!dialog.open){
    const old=d.km
@@ -454,7 +458,11 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    if(400*d.leg-d.km<=60&&!warning){warning=true;prepare();toast('快到'+region().town+'了，路边已经能看见指示牌。')}
    if(400*d.leg-d.km>60)warning=false
    if(d.km>=400*d.leg)arrive()
-   else if(Math.floor(old/160)!==Math.floor(d.km/160)){s.weather=[1,4].includes(Math.floor(d.km/160))?'rain':'clear';weather()}
+   else if(Math.floor(old/160)!==Math.floor(d.km/160)){
+    const stretch=Math.floor(d.km/160)
+    s.weather=d.chapter===0&&stretch===3?'snow':[1,4].includes(stretch)?'rain':'clear'
+    weather()
+   }
   }
   clock+=dt
   if(clock>1){clock=0;save()}

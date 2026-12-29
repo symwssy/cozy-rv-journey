@@ -101,6 +101,30 @@ export function office(){
  }
  sheet(exit,lettering('出 口    EXIT','#14504b','#efffee'),0,2.68,.07,.66,.173)
  block(exit,light('#8df3d5'),0,2.816,0,.696,.044,.132)
+ // Reflected light from the low-level evacuation lamps marks the way
+ // around the desk, even when the box hides the near part of the floor.
+ const spill=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  map:paint(96,96,g=>{
+   const fade=g.createRadialGradient(48,48,0,48,48,48)
+   fade.addColorStop(0,'#6ae4bf77');fade.addColorStop(1,'#55c9ac00')
+   g.fillStyle=fade;g.fillRect(0,0,96,96)
+  })})
+ for(let i=0;i<3;i++){
+  const z=1.25-i*2.999
+  block(room,midnight,2.455,.255,z,.068,.103,.47,.014)
+  block(room,light('#75d7b5'),2.417,.255,z,.014,.04,.382)
+  sheet(room,spill,2.293,.004,z,1.68,1.3).rotation.x=-PI/2
+  // Eye-level aisle markers stay visible above the box flaps.
+  block(room,midnight,2.443,1.281,z+.532,.111,.178,.023,.008)
+  for(const s of [-1,1])block(room,light('#8be4bd'),2.443+s*.015,1.306,z+.545,.013,.05,.005).rotation.z=s*.69
+  block(room,light('#8be4bd'),2.443,1.277,z+.545,.012,.073,.005)
+  sheet(room,spill,2.443,1.281,z+.55,.43,.43)
+ }
+ const exitLight=new T.PointLight('#61cdb5',1.26,4,1.6)
+ exitLight.position.set(1.61,1.94,-5.1)
+ scene.add(exitLight)
+ sheet(room,spill,1.61,.004,-5.47,2.6,2.15).rotation.x=-PI/2
+ for(const side of [-1,1])block(exit,light('#76cdb6'),side*.79,.26,.072,.028,.35,.028)
  const clock=new T.MeshBasicMaterial({toneMapped:false,map:paint(960,540,c=>{
   const g=c.createLinearGradient(0,0,960,540);g.addColorStop(0,'#0f2444');g.addColorStop(1,'#287993')
   c.fillStyle=g;c.fillRect(0,0,960,540)
@@ -185,7 +209,7 @@ export function office(){
  const hold=V(),tilt=new T.Quaternion().setFromAxisAngle(V(1,0,0),.2)
  let motion=null,carrying=false,flicker=0
  function carry(camera,t,u){
-  hold.set(.006*Math.sin(t*1.8),-.495+.005*Math.sin(t*2.3),-.806)
+  hold.set(.006*Math.sin(t*1.8),-.555+.005*Math.sin(t*2.3),-.806)
   camera.localToWorld(hold)
   box.position.lerpVectors(origins.get(box),hold,u)
   box.position.y+=.134*Math.sin(u*PI)

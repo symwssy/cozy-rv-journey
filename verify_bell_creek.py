@@ -7,6 +7,8 @@ def first_walk():
     shot("bell-start")
     press("m")
     assert not page.locator(".wm-place").filter(has_text="工匠").count()
+    numbers=page.locator(".wm-place .wm-num").all_text_contents()
+    assert numbers==page.locator(".wm-pin .wm-num").all_text_contents()==[f"{n+1:02}" for n in range(len(numbers))]
     shot("bell-map")
     visit("牧栏","bell-farm")
     choose("递一把嫩草")

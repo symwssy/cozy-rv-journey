@@ -4,8 +4,7 @@ import {regions} from './regions'
 import {dashboard,distanceToStop} from './wayfinder'
 
 function citySection(p,index,facades){
- const rnd=seeded(55+index),asphalt=ink('#27313c',{roughness:.36})
- block(p,asphalt,0,0,0,10,.09,24)
+ const rnd=seeded(55+index)
  for(const sign of [-1,1]){
   const x=sign*4.39
   block(p,'#9ca0a3',x,.44,0,.39,.9,24)
@@ -55,8 +54,32 @@ function freeway(scene){
    ctx.fillRect(x,y,12,13)
   }
  })}))
- for(let i=0;i<25;i++){
-  const p=group(g,0,0,12-24*i)
+ // One shared deck from the first rail to the tunnel portal. The markings,
+ // railings and scenery can still be culled independently in 24 m sections.
+ const sections=25,length=24
+ const asphalt=paint(512,1024,(ctx,w,h)=>{
+  const grain=seeded(147)
+  ctx.fillStyle='#48525f';ctx.fillRect(0,0,w,h)
+  for(const side of [-1,1]){
+   const x=w*(.5+side*.098),track=ctx.createLinearGradient(x-24,0,x+24,0)
+   track.addColorStop(0,'#14233000');track.addColorStop(.5,'#14233042');track.addColorStop(1,'#14233000')
+   ctx.fillStyle=track;ctx.fillRect(x-24,0,48,h)
+  }
+  for(let i=0;i<36000;i++){
+   ctx.fillStyle=i%3?'#111b2857':'#d2dded38'
+   ctx.fillRect(grain()*w,grain()*h,1+grain()*4,1.2)
+  }
+ })
+ asphalt.wrapT=T.RepeatWrapping;asphalt.repeat.y=sections
+ const deck=block(g,ink('#ffffff',{map:asphalt,roughness:.43}),0,0,length*(1-sections/2),10,.09,length*sections)
+ deck.frustumCulled=false
+ const headlights=group(g)
+ const beam=new T.SpotLight('#ffe8c8',650,43,.48,.83,1.86)
+ beam.position.set(0,1.1,-4.56)
+ beam.target.position.set(0,0,-14)
+ headlights.add(beam,beam.target)
+ for(let i=0;i<sections;i++){
+  const p=group(g,0,0,length*(.5-i))
   citySection(p,i,facades)
  }
  // The outside is overexposed from the tunnel. Keep a lit portal covering the
@@ -70,7 +93,7 @@ function freeway(scene){
   })
  })
  sheet(g,haze,0,3.14,-575.98,8.64,6.36)
- return {root:g,haze}
+ return {root:g,haze,headlights}
 }
 
 export function driver({worldScene,road,rv,keys,trip,state:s,sync,audio}){
@@ -118,6 +141,7 @@ export function driver({worldScene,road,rv,keys,trip,state:s,sync,audio}){
   if(intro){
    city??=freeway(worldScene)
    city.root.position.set(-offset,0,trip.km*50)
+   city.headlights.position.copy(city.root.position).negate()
    city.haze.opacity=1-T.MathUtils.smoothstep(trip.km,11.1,11.39)
   }
   if(city)city.root.visible=intro
