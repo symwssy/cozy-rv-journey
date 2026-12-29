@@ -1,5 +1,7 @@
 import {parking,areas,unlocked} from './pasture.js'
 
+// Keep map anchors and saved routes in grid units. The rendered pitch is in metres.
+export const pitch=.6
 export const northGate=[-33,-111],hamlet=[-33,-134]
 export const tracks=[
  [[-32,9],[-27,8],[-22,5],[-19,15],[-8,16],[0,15],[11,15],[27,9],[31,6],[31,-12],[22,-21],[-11,-21],[-23,-16],[-30,-13],[-27,-9],[-22,-4],[-22,5],[0,6],[15,3],[27,9]],
@@ -31,12 +33,12 @@ export const deck=(x,z)=>Math.abs(x+66)<3&&Math.abs(z)<6?.78*(1-(z/6)**2):altitu
 export function destination(i,d){
  if(i===12)return northGate
  if(i===13)return hamlet
- if(i===14){const [,x,z]=parking[d.ranch.park];return [x,z-2.9]}
+ if(i===14){const [,x,z]=parking[d.ranch.park];return [x,z-2.9/pitch]}
  return areas[i].slice(1,3)
 }
 export function barriers(d){
  const [,x,z]=parking[d.ranch.park]
- return [[x-4.9,x+4.9,z-1.72,z+1.72],[-104,-68,-4,4],[-64,-36,-4,4],
+ return [[x-4.9/pitch,x+4.9/pitch,z-1.72/pitch,z+1.72/pitch],[-104,-68,-4,4],[-64,-36,-4,4],
   [-104,-72,44,99],[-104,104,85,99],[-104,-38,-120,-102],[-28,104,-120,-102],
   ...(!unlocked(d)?[[-104,104,-156,-101]]:[])]
 }

@@ -7,7 +7,7 @@ import {createAnimal,createPerson} from './life'
 import {daylight} from './daylight'
 import {landscape,houses} from './town/bellLandscape'
 import {areas,locals,locationOf,parking,unlocked} from './pasture'
-import {barriers,deck,destination,routePath} from './pasturePaths'
+import {pitch,barriers,deck,destination,routePath} from './pasturePaths'
 
 function sheepdog(){
  const root=group(new T.Group()),black='#302e32',white='#fff1d9'
@@ -51,18 +51,28 @@ function along(line,dist){
 }
 export async function bellWorld({audio,away}){
  const scene=new T.Scene(),sky=daylight(scene,true),town=group(scene),vehicle=group(scene)
+ town.scale.set(pitch,1,pitch)
  const obstacles=[],env=landscape(town,obstacles),fixed=obstacles.length
  const coach=await buildCoach(vehicle)
  vehicle.rotation.y=PI/2
  pool(vehicle,0,.015,0,5,11,.75)
  const actor=(m,scale=1,parent=town)=>{
-  parent.add(m.root);m.root.scale.setScalar(scale);pool(m.root,0,.012,0,1.12,1.15,.5)
+  parent.add(m.root);m.root.scale.set(scale/pitch,scale,scale/pitch);pool(m.root,0,.012,0,1.12,1.15,.5)
   return m
  }
+ const frustum=new T.Frustum(),clip=new T.Matrix4(),body=new T.Sphere(V(),2.2)
+ let viewX=0,viewZ=0,onFoot=false
  const place=(m,x,z,yaw,mode,t,dt)=>{
   m.root.position.set(x,deck(x,z),z)
   const diff=yaw-m.root.rotation.y
   m.root.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,dt*8)
+  const dist2=(x-viewX)**2+(z-viewZ)**2
+  body.center.set(x*pitch,m.root.position.y+.9,z*pitch)
+  // Preserve nearby off-screen shadow casters and cabin window views.
+  if(dist2>115**2||(onFoot&&dist2>24**2&&!frustum.intersectsSphere(body))){m.root.visible=false;m.culled=true;return}
+  if(m.culled){m.root.visible=true;m.culled=false}
+  if(dist2>30**2&&t<(m.nextPose||0))return
+  m.nextPose=t+(dist2>60**2?.16:.08)
   m.update(dt,t,mode)
  }
  const people=locals.map(([,look],i)=>{
@@ -92,6 +102,7 @@ export async function bellWorld({audio,away}){
  }
  const can=group(town),gift=group(town)
  for(const p of [can,gift]){
+  p.scale.set(1/pitch,1,1/pitch)
   const milk=p===gift
   disk(p,milk?'#f8e8c5':'#bacfd0',0,.19,0,.115,.37,.106)
   disk(p,'#809898',0,.4,0,.124,.09,.062)
@@ -131,7 +142,7 @@ export async function bellWorld({audio,away}){
   setup=key
   obstacles.splice(fixed,Infinity,...barriers(d))
   const [,x,z]=parking[d.ranch.park]
-  vehicle.position.set(x,deck(x,z),z)
+  vehicle.position.set(x*pitch,deck(x,z),z*pitch)
   env.village.visible=unlocked(d)
  }
  function update(t,pos,d,focus,talking,camera){
@@ -140,6 +151,11 @@ export async function bellWorld({audio,away}){
   refresh(d)
   const a=r.herd
   const [px,pz]=[pos.x,pos.z],distance=(x,z)=>Math.hypot(px-x,pz-z)
+  viewX=px;viewZ=pz;onFoot=!!camera
+  if(camera){
+   camera.updateMatrixWorld()
+   frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  }
   rainbow.visible=d.weather==='clear'&&d.period<3&&r.rainbowUntil>r.seconds
   if(rainbow.visible){
    const left=r.rainbowUntil-r.seconds
@@ -165,10 +181,10 @@ export async function bellWorld({audio,away}){
   const visit=!camera&&!busy.length&&r.invite!=null&&offer(d,r.invite)?r.invite:-1
   const [,parkX,parkZ]=parking[r.park]
   steps.visible=visit>=0
-  steps.position.set(parkX+.1,deck(parkX,parkZ),parkZ-2.87)
+  steps.position.set(parkX+.1,deck(parkX,parkZ),parkZ-2.87/pitch)
   steps.rotation.y=PI
   gift.visible=!!camera&&r.cowDay===d.day-1&&r.giftDay!==d.day
-  gift.position.set(parkX-1.3,deck(parkX-1.3,parkZ-2),parkZ-2)
+  gift.position.set(parkX-1.3,deck(parkX-1.3,parkZ-2/pitch),parkZ-2/pitch)
   const exchange=visit!==2&&visit!==3&&d.period===0&&!wet&&!busy.includes(2)&&!busy.includes(3)
   const wool=visit!==0&&visit!==4&&d.period===1&&!busy.includes(0)&&!busy.includes(4)
   can.visible=exchange
@@ -196,7 +212,7 @@ export async function bellWorld({audio,away}){
    if(d.period===2&&i===5){x=-79+Math.sin(a*.36)*2;z=-36+Math.cos(a*.36)*2;yaw=a*.36+PI/2;moving=true}
    if(i===visit){
     const left=Math.max(0,3-(r.seconds-(r.knockedAt??r.seconds)))
-    x=parkX+.1;z=parkZ-2.32-left*1.4;moving=left>.05;yaw=0
+    x=parkX+.1;z=parkZ-(2.32+left*1.4)/pitch;moving=left>.05;yaw=0
    }
    m.root.visible=!busy.includes(i)
    m.gone.visible=!m.root.visible
@@ -206,13 +222,13 @@ export async function bellWorld({audio,away}){
    if(!near)m.pause=t+(i===0?.62:.26)
    const talk=near&&t>=(m.pause||0)
    place(m,x,z,talk?Math.atan2(px-x,pz-z):yaw,talk?(talking?'talk':'idle'):moving?'walk':'work',t,dt)
-   if(i===visit)m.root.position.y=steps.position.y+.53*Math.min(1,Math.max(0,(z-parkZ+3.77)/1.12))
+   if(i===visit)m.root.position.y=steps.position.y+.53*Math.min(1,Math.max(0,((z-parkZ)*pitch+3.77)/1.12))
   })
   guests.forEach((m,j)=>{
    const q=a*.14+j*1.54
    const x=j===3?-65+3*Math.sin(q):8*Math.sin(q)-1,z=j===3?34+3*Math.cos(q):26+5*Math.cos(q)
    m.root.visible=d.period!==3||j===0
-   place(m,x,z,q+PI/2,'walk',t,dt)
+   if(m.root.visible)place(m,x,z,q+PI/2,'walk',t,dt)
   })
   const cart=env.milkCart
   const [cx,cz,turn]=along([[-60,48],[-37,37],[0,29],[32,27],[79,36]],a*2.75%163)
@@ -224,7 +240,8 @@ export async function bellWorld({audio,away}){
   sheep.forEach((m,j)=>{
    const moving=j<9
    m.root.visible=j!==8||r.lambDay<d.day
-   if(j===8&&m.root.visible){
+   if(!m.root.visible)return
+   if(j===8){
     const lake=!r.park&&distance(-55,60)<13&&!seated
     const pen=distance(-81,-36)<14
     if(lake||pen){
@@ -293,7 +310,7 @@ export async function bellWorld({audio,away}){
    marker.rotation.y=Math.atan2(px-x,pz-z)
   }
  }
- return {scene,exterior:coach,obstacles,bounds:[-99,99,-150,84],spawn:V(),yaw:0,pitch:-.07,seat:null,
+ return {scene,gridPitch:pitch,exterior:coach,obstacles,bounds:[-99,99,-150,84],spawn:V(),yaw:0,pitch:-.07,seat:null,
   position(d){
    refresh(d)
    const [x,z]=destination(14,d)
@@ -309,7 +326,8 @@ export async function bellWorld({audio,away}){
    })
    return dist
   },
-  follow(pos,i,d){
+  follow(pos,i,d,direct=false){
+   this.direct=direct
    arrivalYaw=[0,0,0,0,0,-.64,-.16,0,PI,.3,.31,0,0,0,PI][i]
    refresh(d);path=routePath(obstacles,pos,destination(i,d))
    this.seat=null
@@ -318,7 +336,14 @@ export async function bellWorld({audio,away}){
   step(pos,dt,manual,state){
    if(manual)path=[]
    if(path.length){
-    let remaining=dt*2.56
+    if(this.direct){
+     const [x,z]=path.at(-1)
+     pos.set(x,1.55+deck(x,z),z)
+     path=[];this.direct=false;this.snap=true
+     state.targetYaw=arrivalYaw-this.yaw;state.targetPitch=-.05
+     return
+    }
+    let remaining=dt*2.56/pitch
     while(remaining>0&&path.length){
      const [x,z]=path[0],dx=x-pos.x,dz=z-pos.z,l=Math.hypot(dx,dz)
      const [aheadX,aheadZ]=path[Math.min(path.length-1,4)]
@@ -339,7 +364,7 @@ export async function bellWorld({audio,away}){
    const [,x,z]=parking[d.ranch.park]
    seated=false
    if(town.parent!==parent)parent.add(town)
-   town.rotation.y=-PI/2;town.position.set(z,-deck(x,z),-x)
+   town.rotation.y=-PI/2;town.position.set(z*pitch,-deck(x,z),-x*pitch)
    update(t,V(x,0,z),d,-1,false)
   },
   draw(t,pos,camera,d,focus,talking){

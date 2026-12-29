@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {restore,progress,routeOpen,leaveQuietly} from './game/src/progress.js'
 import {order,handIn,collectGift} from './game/src/pastureIncome.js'
 import {exploration,unlocked,consume,shortage,meet,areas,parking,dry} from './game/src/pasture.js'
-import {destination,barriers,routePath,clear,tracks} from './game/src/pasturePaths.js'
+import {pitch,destination,barriers,routePath,clear,tracks} from './game/src/pasturePaths.js'
 import {ticket,sell} from './game/src/stallLedger.js'
 import {putDrink,availableDrinks} from './game/src/recipes.js'
 import {bellLife} from './game/src/bellLife.js'
@@ -146,9 +146,9 @@ test('all twelve points reachable, three parks, time along the main road at unch
    assert.ok(path.length&&path.every(([a,b])=>clear(boxes,a,b)),p+' -> '+i)
   }
  }
- const metres=tracks[0].slice(1,10).reduce((total,[x,z],i)=>total+Math.hypot(x-tracks[0][i][0],z-tracks[0][i][1]),0)
+ const metres=pitch*tracks[0].slice(1,10).reduce((total,[x,z],i)=>total+Math.hypot(x-tracks[0][i][0],z-tracks[0][i][1]),0)
  console.log('West entrance to the high pass by street and barn',metres,'m',metres/2.56,'s')
- assert.ok(metres/2.56>=120&&metres/2.56<=180)
+ assert.ok(metres/2.56>=55&&metres/2.56<=80)
 })
 test('no ingredients at night, return a snack bag, reserved ingredients counted once',()=>{
  const d=start({period:3,supplies:{beans:0}})

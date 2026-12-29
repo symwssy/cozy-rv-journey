@@ -322,12 +322,13 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   }
   menu('P　'+areas[k][0],view+'　·　'+crowd,[[here?'已停靠 · 下车':'回驾驶座',here?outside:confirm],['返回地图',route]])
  }
- async function navigate(i){
+ async function navigate(i,direct=false){
   close()
   if(i>=12&&i!==14&&!unlocked(d))return
   if(s.scene!=='meadow')await outside()
   if(s.scene!=='meadow'||!village)return
-  focus=i;village.follow(player||village.spawn,i,d)
+  focus=i;village.follow(player||village.spawn,i,d,direct===true)
+  if(direct===true)return
   toast('沿路步行中 · WASD 接手，走近按 E')
  }
  function ledger(){
@@ -571,6 +572,10 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   menu(d.ending?'故乡':'步行图 · '+region().town,'选择地点走近，按 E 互动。还可走到邮差和老人身边聊天。',[['回车',home],['百物志',()=>atlas()],['旅行手账',book]],el=>walkingMap(el,{data:d,player,near,focus,go:i=>{close();go(i)},name:town.name,visible:town.visible}))
   resetEntry(guide)
  }
+ function label(node,value){
+  const text=String(value)
+  if(node.textContent!==text)node.textContent=text
+ }
  function tick(dt){
   if(resetting||!d.started||s.scene==='office')return
   if(!d.chapter&&d.station){
@@ -595,7 +600,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
     }
    }
    if(idle&&bedtime(d)&&!counter.active&&promptedNight!==d.day)wrapUp()
-   $('day-label').textContent='第 '+d.day+' 天 · '+timeText(d)
+   label($('day-label'),'第 '+d.day+' 天 · '+timeText(d))
    if(s.weather==='rain'){r.afterRain=true;r.rainPending=true}
    if(s.weather==='clear'&&r.rainPending){
     r.rainPending=false;r.rainbowUntil=r.seconds+28
@@ -603,9 +608,10 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    if(dry(d))toast('晾架上的羊毛干了，可以去纺线了。')
   }
   document.body.classList.toggle('selling',!!counter.active)
-  $('coins-readout').textContent=d.coins
-  $('stars').textContent=(d.stars[d.chapter]?'★'.repeat(d.stars[d.chapter]):'☆')+' '+region().town+(d.station?' · '+periods[d.period]:'')
-  if(!d.chapter&&d.station&&!d.returnTrip)$('stars').textContent+=' · 路费 '+d.fareEarned+'/'+fare
+  label($('coins-readout'),d.coins)
+  let stars=(d.stars[d.chapter]?'★'.repeat(d.stars[d.chapter]):'☆')+' '+region().town+(d.station?' · '+periods[d.period]:'')
+  if(!d.chapter&&d.station&&!d.returnTrip)stars+=' · 路费 '+d.fareEarned+'/'+fare
+  label($('stars'),stars)
   if(d.station){
    const fill=$('fill-status')
    if(fill)fill.textContent=s.fuel===100?'已加满 · 可继续探索':'免费加油　'+Math.floor(s.fuel)+'%'
@@ -642,15 +648,15 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(d.station&&s.scene==='rv')$('btn-drive-toggle').textContent=!d.chapter?(routeOpen(d)?'准备出发':'铃溪镇地图'):s.fuel<100?'加油 '+Math.floor(s.fuel)+'%':d.leg===1?'准备出发':'路线册'
   $('odometer').textContent=(d.chapter*800+km)+' km';$('fuel-readout').textContent=Math.floor(s.fuel)+'%'
   $('distance').textContent=km+' / 800 km';$('progress').value=km
-  $('chapter').textContent=d.ending?'故乡':'第'+numerals[d.chapter]+'章 · '+region().name
-  $('chapter-line').textContent=!d.chapter&&d.station?areas[parking[d.ranch.park][0]][0]+' · '+fareNote(d):d.station?'第 '+d.station+' 站　·　'+(s.fuel<100?'免费加油 '+Math.floor(s.fuel)+'%':'已加满，随时可以出发'):'前方 '+(endpoint()-km)+' km　·　'+region().town
-  $('arrive').textContent=d.station?'下车探索  ›':'前往下一站  ›'
+  label($('chapter'),d.ending?'故乡':'第'+numerals[d.chapter]+'章 · '+region().name)
+  label($('chapter-line'),!d.chapter&&d.station?areas[parking[d.ranch.park][0]][0]+' · '+fareNote(d):d.station?'第 '+d.station+' 站　·　'+(s.fuel<100?'免费加油 '+Math.floor(s.fuel)+'%':'已加满，随时可以出发'):'前方 '+(endpoint()-km)+' km　·　'+region().town)
+  label($('arrive'),d.station?'下车探索  ›':'前往下一站  ›')
   $('arrive').classList.remove('hidden')
   $('btn-stall').hidden=!d.station
-  $('btn-stall').textContent=counter.active?'照看摊位':'窗边摆摊'
+  label($('btn-stall'),counter.active?'照看摊位':'窗边摆摊')
   bar.hidden=s.scene!=='meadow'
   $('daily-panel').hidden=!!d.chapter||!d.station
-  $('daily-panel').textContent=d.ranch.invite!=null&&offer(d,d.ranch.invite)?locals[d.ranch.invite][0]+'在敲窗':'房车日常'
+  label($('daily-panel'),d.ranch.invite!=null&&offer(d,d.ranch.invite)?locals[d.ranch.invite][0]+'在敲窗':'房车日常')
   if(!bar.hidden)bar.firstChild.textContent=!d.chapter?'铃溪镇地图 · M':'步行图　·　油量 '+Math.floor(s.fuel)+'%'
  }
  let player,north=false
@@ -669,8 +675,8 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   const name=i=>areas[i]?.[0]||(i===14?'房车侧门':'雾铃村')
   marker.hidden=dialog.open||near<0&&!village.seat
   marker.classList.add('near');marker.style.left='50%';marker.style.top='72%'
-  marker.textContent=village.seat?'E　起身':near<0?'':'E　'+name(near)
-  $('task').textContent=focus>=0?name(focus)+' · '+Math.round(village.distance(focus,pos,d))+' 米　'+(village.following?'沿路步行 · WASD 接手':'M 继续导航'):bedtime(d)?'凌晨一点 · M 选回程或直接回床':pos.z< -104?'循着铃声走进山雾':'西边过桥看羊 · 东边跟奶车　/　M 地图'
+  label(marker,village.seat?'E　起身':near<0?'':'E　'+name(near))
+  label($('task'),focus>=0?name(focus)+' · '+Math.round(village.distance(focus,pos,d)*village.gridPitch)+' 米　'+(village.following?'沿路步行 · WASD 接手':'M 继续导航'):bedtime(d)?'凌晨一点 · M 选回程或直接回床':pos.z< -104?'循着铃声走进山雾':'西边过桥看羊 · 东边跟奶车　/　M 地图')
  }
  function walk(t,camera,pos){
   player=pos

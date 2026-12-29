@@ -37,7 +37,9 @@ export function daylight(scene,town=false){
  const extent=town?26:5
  Object.assign(sun.shadow.camera,{left:-extent,right:extent,bottom:-extent,top:extent,near:.1,far:town?77:46})
  sun.shadow.camera.updateProjectionMatrix()
- sun.shadow.mapSize.setScalar(town?2048:1536)
+ sun.shadow.mapSize.setScalar(town?1024:1536)
+ let shadowAge=0
+ if(town)sun.shadow.autoUpdate=false
  sun.shadow.bias=-.00024;sun.shadow.normalBias=town?.021:.004
  scene.add(hemisphere,sun)
  if(town)scene.add(sun.target)
@@ -98,6 +100,10 @@ export function daylight(scene,town=false){
    sun.shadow.needsUpdate=true
   }
   if(town){
+   shadowAge+=dt
+   if(shadowAge>=.1||sun.target.position.distanceToSquared(cam.position)>9){
+    sun.shadow.needsUpdate=true;shadowAge=0
+   }
    // Keep the shadow texels on nearby animals and buildings as the player walks.
    sun.position.sub(sun.target.position)
    sun.target.position.set(Math.round(cam.position.x),Math.round(cam.position.y)-1,Math.round(cam.position.z))

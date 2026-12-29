@@ -482,11 +482,19 @@ window.addEventListener('resize', () => {
 // MAIN 3D ANIMATION LOOP
 // ==========================================================
 function renderFrame() {
+  townResolution()
   renderer.clear();
   renderer.render(story.place?.scene || worldScene, worldCamera);
 }
 
 
+// Limit the town drawing buffer on high-DPI screens without changing HUD resolution.
+const cabinRatio=renderer.getPixelRatio()
+function townResolution(){
+ const pixels=innerWidth*innerHeight
+ const ratio=state.scene==='meadow'?Math.min(cabinRatio,Math.max(.65,Math.sqrt(1650000/pixels))):cabinRatio
+ if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
+}
 const clock=new THREE.Clock()
 let curtain=1,lastChapter=-1
 function animate(){

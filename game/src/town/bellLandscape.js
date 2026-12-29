@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {PI,group,mesh,patch,disk,block,egg,paint,ink,lettering,sheet,bronze,seeded,batch,paper} from '../studio'
 import {areas,parking} from '../pasture'
-import {tracks,altitude,deck} from '../pasturePaths'
+import {pitch,tracks,altitude,deck} from '../pasturePaths'
 
 const timber=ink('#ffffff',{map:paint(512,96,(g,w,h)=>{
  const rand=seeded(335)
@@ -19,7 +19,7 @@ export const houses=[
 ]
 function grass(){
  const random=seeded(738)
- return paint(3072,3072,(g,w)=>{
+ return paint(2048,2048,(g,w)=>{
   const step=w/300
   g.translate(w/2,w*.55);g.scale(step,step)
   const gradient=g.createLinearGradient(0,-125,14,85)
@@ -41,7 +41,7 @@ function grass(){
    })
   }
   g.fillStyle='#d0b999';g.beginPath();g.arc(0,24,14,0,PI*2);g.fill()
-  for(let i=0;i<410000;i++){
+  for(let i=0;i<165000;i++){
    g.fillStyle=['#2e552634','#faf2ac48','#fff0b32d','#55733628'][i%4]
    g.fillRect(random()*300-150,random()*300-165,.09+random()*.25,.11)
   }
@@ -49,10 +49,12 @@ function grass(){
 }
 function house(root,boxes,x,z,name,color,lit,cabin=false){
  const y=altitude(x,z),g=group(root,x,y,z)
+ const width=cabin?1:1.28
+ g.scale.set(width,1,1.18)
  const wall=cabin?'#bc9771':name==='挤奶棚'?'#b5543e':'#f4d9a6'
  function solid(m,a,b,c,w,h,d){
   block(g,m,a,b,c,w,h,d)
-  boxes.push([x+a-w/2-.27,x+a+w/2+.27,z+c-d/2-.27,z+c+d/2+.27])
+  boxes.push([x+(a-w/2)*width-.32,x+(a+w/2)*width+.32,z+(c-d/2)*1.18-.32,z+(c+d/2)*1.18+.32])
  }
  block(g,timber,0,-.37,0,8,.82,6)
  for(let j=0;j<12;j++)block(g,j%2?timber:'#97643e',0,.047,j*.5-2.75,7.96,.064,.492)
@@ -108,7 +110,7 @@ function can(g,x,y,z,i){
 }
 export function landscape(root,boxes){
  const rng=seeded(327),lit=[],staticGroup=group(root),village=group(root)
- const ground=patch(root,ink('#ffffff',{map:grass()}),300,300,(u,v)=>{
+ const ground=patch(root,ink('#ffffff',{map:grass()}),220,220,(u,v)=>{
   const x=300*u-150,z=135-300*v
   let y=altitude(x,z)
   if((x<=-36&&Math.abs(z)<4)||(x<=-72&&z>=44)||z>85)y=-1.03
@@ -258,13 +260,15 @@ export function landscape(root,boxes){
  for(let j=0;j<9;j++)egg(staticGroup,paper,-64.1+Math.sin(j)*.04,deck(-64,4)+.14,4+j*.037,.096)
  const poles=[]
  for(const [i,x,z] of parking){
-  const a=group(root,x-5.3,altitude(x-5.3,z),z)
+  const a=group(root,x-5.3/pitch,altitude(x-5.3/pitch,z),z)
+  a.scale.set(1/pitch,1,1/pitch)
   block(a,timber,0,1,0,.13,2,.13)
   sheet(a,lettering('P','#236151',paper,148,148),0,2,.1,.94,.94)
  }
  for(const [i,[name,x,z]] of areas.entries()){
   const a=group(root,x+2.4,deck(x+2.4,z),z)
   block(a,timber,0,.86,0,.12,1.74,.12)
+  a.scale.set(1/pitch,1,1/pitch)
   const sign=sheet(a,lettering(name,pine,paper),0,1.7,.12,2.2,.57)
   sign.material.side=T.DoubleSide
   poles.push(a)

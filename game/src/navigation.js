@@ -20,6 +20,7 @@ export function navigation({canvas,camera,state,postures,story,features,actions,
     state.lookYaw=state.lookPitch=state.targetYaw=state.targetPitch=state.fovOffset=state.targetFovOffset=0
     walker.copy(place?.spawn||postures.full.pos)
     camera.position.copy(walker)
+    if(place?.gridPitch){camera.position.x*=place.gridPitch;camera.position.z*=place.gridPitch}
     moveCamera(1,0,0)
   }
   function moveCamera(dt,t,bob){
@@ -42,7 +43,7 @@ export function navigation({canvas,camera,state,postures,story,features,actions,
     if(moving){
       if(place?.seat){place.seat=null;state.targetYaw=state.targetPitch=0;return}
       const {bounds:[xmin,xmax,zmin,zmax],obstacles}=place||cabin
-      const delta=V(x,0,z).normalize().applyAxisAngle(V(0,1,0),base.y).multiplyScalar((place?(keys.has("ShiftLeft")?4.6:2.56):1.34)*dt)
+      const delta=V(x,0,z).normalize().applyAxisAngle(V(0,1,0),base.y).multiplyScalar((place?(keys.has("ShiftLeft")?4.6:2.56):1.34)*dt/(place?.gridPitch||1))
       const allowed=(x,z)=>!obstacles.some(([l,r,b,f])=>x>l&&x<r&&z>b&&z<f)
       const nx=T.MathUtils.clamp(walker.x+delta.x,xmin,xmax)
       const nz=T.MathUtils.clamp(walker.z+delta.z,zmin,zmax)
@@ -52,7 +53,9 @@ export function navigation({canvas,camera,state,postures,story,features,actions,
     }
     if(place?.step&&!story.modal())place.step(walker,dt,moving,state)
     const pos=(place?.seat?.eye||(walking?walker:pose.pos)).clone()
+    if(place?.gridPitch){pos.x*=place.gridPitch;pos.z*=place.gridPitch}
     pos.y+=bob+(moving?Math.sin(phase)*.018:0)
+    if(place?.snap){camera.position.copy(pos);place.snap=false}
     camera.position.lerp(pos,1-Math.exp(-dt*(place?.seat?5:walking?15:atBench()?12:6)))
     camera.quaternion.slerp(targetRotation,1-Math.exp(-dt*(place?.seat?5:13)))
     camera.fov=damp(camera.fov,T.MathUtils.clamp((place?64:pose.fov)+state.targetFovOffset,19,88),7)

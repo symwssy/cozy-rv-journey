@@ -19,6 +19,7 @@ function add(parent,tag,cls,label,click){
  if(click)el.onclick=click
  parent.append(el);return el
 }
+let direct=false
 export function bellMap(el,{data:d,player,walk,move,stats,focus,ledger}){
  const root=add(el,'section','bc-map')
  const frame=add(root,'div','bc-frame'),paper=add(frame,'div','bc-paper')
@@ -40,9 +41,9 @@ export function bellMap(el,{data:d,player,walk,move,stats,focus,ledger}){
  </svg>`
  for(const [x,y] of [[368,281],[1430,744]])point('bc-step',x,y,'步')
  if(!unlocked(d))add(paper,'div','bc-cloud')
- else point('bc-label bc-village',725,93,'雾铃村 ↑',()=>walk(13))
+ else point('bc-label bc-village',725,93,'雾铃村 ↑',()=>walk(13,direct))
  for(const [i,[name,,,x,y]] of areas.entries()){
-  const pin=point('bc-label',x,y,name,()=>walk(i))
+  const pin=point('bc-label',x,y,name,()=>walk(i,direct))
   pin.title=zones[zoneOf[i]]+' · 设置步行路标'
   pin.classList.toggle('seen',!!d.ranch.visits[zoneOf[i]])
   if(focus===i)pin.classList.add('chosen')
@@ -50,7 +51,7 @@ export function bellMap(el,{data:d,player,walk,move,stats,focus,ledger}){
  for(const [i,[,,,x,y]] of parking.entries()){
   const p=point('bc-park',x,y,'P',()=>move(i))
   p.title='泊位 · '+areas[parking[i][0]][0]
-  if(i===d.ranch.park){p.classList.add('here');point('bc-rv',x-19,y+43,'房车',()=>walk(14))}
+  if(i===d.ranch.park){p.classList.add('here');point('bc-rv',x-19,y+43,'房车',()=>walk(14,direct))}
  }
  const [,x,z]=parking[d.ranch.park]
  point('bc-you',...mapPosition(player?.x??x,player?.z??z),'我')
@@ -73,6 +74,12 @@ export function bellMap(el,{data:d,player,walk,move,stats,focus,ledger}){
  frame.onpointerup=frame.onpointercancel=()=>drag=null
  const tools=add(frame,'div','bc-tools')
  for(const [name,k] of [['−',-.5],['回正',null],['＋',.5]])add(tools,'button','',name,()=>zoom(k))
+ const mode=add(tools,'button','','',()=>{direct=!direct;showMode()})
+ function showMode(){
+  mode.textContent=direct?'点地标 · 直接到达':'点地标 · 沿路步行'
+  mode.setAttribute('aria-pressed',String(direct))
+ }
+ showMode()
  const notes=add(root,'div','bc-notes')
  add(notes,'button','bc-ledger',fareNote(d),ledger)
  add(notes,'span','',pantry(d))
