@@ -1,4 +1,5 @@
 import {souvenir} from './wares'
+import {regions} from './regions'
 import {mapFlag} from './wayfinder'
 import * as T from 'three'
 import {PI,group,mesh,ink,light,paint,photo,block,disk,egg,pottery,cord,patch,sheet,pool,batch,seeded,bronze,coal,paper,hide,lettering} from './studio'
@@ -330,10 +331,48 @@ export function flowers(p,x,y,z,c='#ed8476',stage=3){
  }
  return batch(g)
 }
+export const planterZ=-.895
+function seedPot(parent,stage,color){
+ const pot=group(parent,0,0,0,'plant')
+ pottery(pot,'#ad5b3d',0,0,0,[[0,0],[.048,0],[.062,.073],[.068,.076],[.068,.094],[.057,.094],[.057,.077],[0,.077]])
+ disk(pot,stage>=2?'#412717':'#74503a',0,.084,0,.058,.009)
+ disk(pot,'#f3d4a6',0,.079,0,.0685,.006)
+ if(stage===1){
+  for(let k=-1;k<=1;k++)egg(pot,'#ecba60',k*.023,.09,k*.008,.005,.004,.009)
+ }
+ if(stage>=2)for(let k=0;k<5;k++){
+  const u=.051*Math.cos(k*2.4),v=.051*Math.sin(k*2.4),h=stage===3?.194+k*.017:.126+k*.006
+  cord(pot,'#61773f',.0024,[[0,.084,0],[u*.59,h-.031,v*.59],[u,h,v]])
+  egg(pot,'#84a649',u*.7,h-.019,v*.7,.014,.032,.007).rotation.x=k%2?.86:-.8
+  if(stage!==3)continue
+  for(let i=0;i<7;i++){
+   const a=i*PI*2/7
+   egg(pot,k===3?paper:color,u-.008,h+.017*Math.cos(a),v+.017*Math.sin(a),.007,.014,.008).rotation.x=a
+  }
+  egg(pot,'#edaa39',u-.016,h,v,.011)
+ }
+ return batch(pot)
+}
+function milkCandy(parent){
+ const plate=group(parent)
+ pottery(plate,paper,0,0,0,[[0,0],[.058,0],[.084,.019],[.08,.023],[.054,.008],[0,.008]])
+ for(let k=-1;k<=1;k++){
+  const sweet=group(plate,k*.017,k?.032:.064,k*.023)
+  sweet.rotation.y=.4+k*.8
+  const color=k===0?'#dc7144':'#488b7e'
+  block(sweet,paper,0,0,0,.064,.036,.035,.009)
+  block(sweet,color,0,0,0,.031,.037,.036,.006)
+  for(const s of [-1,1]){
+   const end=disk(sweet,color,s*.043,0,0,.019,.025,.005,7)
+   end.rotation.z=s*PI/2
+  }
+  batch(sweet)
+ }
+ return plate
+}
 export function displayHome(p,d,refs){
  p.clear()
  refs.cat.visible=!!d.cat
- if(refs.blanket)refs.blanket.visible=d.goods.includes(0)
  if(d.goods.includes(1))disk(p,'#b56341',.99,.775,-.254,.088,.005)
  refs.ties?.forEach((tie,i)=>{
   if(!tie.userData.original){
@@ -341,13 +380,27 @@ export function displayHome(p,d,refs){
   }
   tie.material.color.set(d.goods.includes(2)?d.colors?.[i%2]||'#e6a349':tie.userData.original)
  })
+ const pieces=refs.shelfPieces??=new Map()
  d.slots.forEach((id,k)=>{
-  if(id==null)return
-  const o=souvenir(p,Math.floor(id/6),id%6)
-  o.position.set(1.348,.908,-.43+k*.37);o.rotation.y=-PI/2
+  if(id==null||k>=(d.build?6:3))return
+  if(!pieces.has(id))pieces.set(id,id==='牧场奶糖'?milkCandy(p):souvenir(p,Math.floor(id/6),id%6))
+  const o=pieces.get(id)
+  p.add(o)
+  if(k<3)o.position.set(1.348,.908,-.43+k*.37)
+  else o.position.set(1.136,1.688,2.135+(k-4)*.252)
+  o.scale.setScalar(k<3?1:.85)
+  o.rotation.y=-PI/2+(d.angles?.[id]||0)*PI/4
   o.userData.action=id%6===3?'listen':'packing'
  })
- if(d.growth)flowers(p,1.344,.908,.77,'#d88685',d.growth).userData.action='plant'
+ const pots=refs.seedPots??=new Map()
+ for(let i=0;i<(d.build?3:1);i++){
+  const {stage=0,chapter=0}=d.pots[i]||{},key=[i,stage,chapter].join('/')
+  if(!stage&&!d.build)continue
+  if(!pots.has(key))pots.set(key,seedPot(p,stage,regions[chapter].flower))
+  const pot=pots.get(key)
+  p.add(pot)
+  pot.position.set(1.328,d.build?.948:.908,planterZ+(d.build?i-1:0)*.214)
+ }
  if(d.bookmark){
   if(d.hanging)block(p,'#b94a2d',1.27,1.788,-1.125,.009,.328,.06)
   else block(p,'#ac3c20',.595,.821,.16,.171,.004,.027)

@@ -1,7 +1,8 @@
 import {regions} from './regions'
-import {workshopReady} from './progress'
+import {decorSlot,workshopReady} from './progress'
+import {sunCharm} from './willow/sunCharm'
 import {group,block,disk,egg,cord,sheet,lettering,bronze,PI,light,batch} from './studio'
-import {flowers} from './keepsakes'
+import {flowers,planterZ} from './keepsakes'
 import {finishes} from './willow/finishes'
 const editions=[
  ['牧场奶油白','蜂蜜原木漆','米白亚麻帘','暖黄星星灯','#fae5bf','#efbc78','#ffe9ce',60],
@@ -12,7 +13,7 @@ const editions=[
 ]
 const bins=['shell','wall','cloth','ornament']
 const inventory=editions.flatMap((a,n)=>bins.map((slot,k)=>({
- key:n+'-'+slot,slot,n,name:a[k],color:a[k+4],cost:k<2?a[7]:k===2?50+n*10:70+n*10
+ key:n+'-'+slot,slot:decorSlot(slot,n),n,name:a[k],color:a[k+4],cost:k<2?a[7]:k===2?50+n*10:70+n*10
 })))
 const equipment=[
  ['coffee',2,120,'黄铜温控壶与蒸汽杆','解锁牧场拿铁，咖啡售价增加 30%'],
@@ -107,10 +108,17 @@ export function furnishings(rv,refs){
   block(salon,'#ebc181',s*.92,2.466,0,.084,.08,8.8,.032)
   block(salon,light('#ffe4a1'),s*.92,2.412,0,.048,.014,8.6)
  }
- for(const z of [-1.22,-.99,1.04]){
-  const pot=flowers(wood,1.346,.924,z,regions[z>0?3:0].flower)
-  pot.userData.action='plant'
+ // Three recessed pots by the window and a projecting shelf on the cabinet.
+ block(wood,'#995635',1.328,.926,planterZ,.188,.044,.695,.015).userData.action='plant'
+ for(const x of [1.246,1.41])block(wood,'#c3884e',x,.961,planterZ,.024,.057,.695,.009)
+ const shelf=group(wood,1.106,1.688,2.135,'packing')
+ block(shelf,'#b77943',.033,-.019,0,.238,.038,.822,.01)
+ for(const z of [-.376,.376]){
+  block(shelf,'#7a482e',.076,-.088,z,.151,.032,.03,.009).rotation.z=-.68
+  disk(shelf,bronze,-.072,.023,z,.006,.048)
  }
+ disk(shelf,bronze,-.072,.045,0,.004,.765).rotation.x=PI/2
+ batch(shelf)
  block(salon,'#975b34',-1.041,.854,-1.61,.487,.061,2.221,.021).userData.action='craft'
  const chime=group(rv,1.277,2.078,.79,'chime')
  const finish=finishes(rv,refs,wood,salon,chime)
@@ -120,10 +128,10 @@ export function furnishings(rv,refs){
  cord(bloom,'#829c4c',.004,[[0,0,0],[-.02,.066,0],[.016,.15,-.02]])
  for(let i=0;i<6;i++)egg(bloom,'#ffbd31',.015+.019*Math.cos(i*PI/3),.15+.019*Math.sin(i*PI/3),-.019,.013,.013,.007)
  egg(bloom,'#e47724',.015,.15,-.015,.01)
- let coach,table,basket,roof= [],canopy=[]
+ let coach,table,basket,charm,roof= [],canopy=[]
  function exterior(o){
   if(o!==coach){
-   coach=o;table=group(o,0,0,5.64);basket=group(o,0,3.51,1.1)
+   coach=o;charm=null;table=group(o,0,0,5.64);basket=group(o,0,3.51,1.1)
    for(let k=-2;k<=2;k++)block(table,'#c98852',0,.75,k*.161,1.25,.056,.155,.014)
    for(const side of [-1,1]){
     for(const s of [-1,1]){
@@ -146,18 +154,25 @@ export function furnishings(rv,refs){
  }
  return (d,outside)=>{
   if(outside)exterior(outside)
-  const {shell,wall,cloth,ornament}=d.worn
+  const {shell,wall,cloth,vinyl,tapestry,nightlight,bedding}=d.worn
   refs.panel.color.set(editions[wall]?.[5]||(d.build?'#edbd77':'#d5c8ac'))
   finish(d,editions[wall]?.[5]||(d.build?'#edbd77':'#ddd8ca'),editions[cloth]?.[6]||'#eae1d5')
   refs.decors.cubbies.visible=true
-  refs.decors.vinyl.visible=ornament===1
-  refs.decors.tapestry.visible=ornament===3
-  refs.decors.nightlight.visible=ornament===4
-  refs.blanket.visible=cloth===3||d.goods.includes(0)
+  refs.decors.vinyl.visible=vinyl===1
+  refs.decors.tapestry.visible=tapestry===3
+  refs.decors.nightlight.visible=nightlight===4
+  refs.blanket.visible=bedding===3||d.goods.includes(0)
   wood.visible=d.build>0;salon.visible=d.build>1
-  chime.visible=ornament===2||d.stars[2]===3
+  chime.visible=d.worn.chime===2||d.stars[2]===3
   bloom.visible=d.mood>=5
   if(coach){
+   if(d.stars[0]===3&&!charm){
+    charm=sunCharm(coach)
+    coach.userData.swingCharm=t=>{
+     if(charm.pin.visible)charm.doll.rotation.z=.065*Math.sin(t*2.4)+.024*Math.sin(t*4.2)
+    }
+   }
+   if(charm)charm.pin.visible=d.stars[0]===3
    table.visible=d.build>=2;basket.visible=d.build>=3||d.stars[3]===3
    roof.forEach(o=>o.visible=d.build>=3)
    canopy.forEach(o=>o.visible=d.build>=2||d.upgrades.bar>1)

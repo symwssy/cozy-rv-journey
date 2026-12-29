@@ -84,7 +84,7 @@ function volume(d,run){
   const log=memories.map(text=>({kind:personal(text)?'相遇':text.includes('拍照')||text.includes('照片')?'留影':'沿途',text}))
   const lead=shots.includes(photos[summary?.photo])?photos[summary.photo]:shots[0]
   const letter=c===4&&(record?.posted||summary?.letter)
-  const crafts=memories.filter(t=>/(亲手做了|代做了|压了一枚|压制了)/.test(t)&&!/出杯|递给/.test(t))
+  const crafts=memories.filter(t=>/(亲手做了|代做了|压了一枚|压制了|窗台上开了)/.test(t)&&!/出杯|递给/.test(t))
   if(!crafts.length&&(record?.made||summary?.made))crafts.push(record?.made||summary.made)
   if(c===0){
    if(memories.includes('不用请假的日出'))crafts.push('不用请假的日出')
@@ -295,7 +295,10 @@ function cabinet(parent,sound,download){
     if(note==='不用请假的日出'){
      panel.innerHTML='<svg viewBox="0 0 160 110" aria-hidden="true"><rect width="160" height="110" rx="6" fill="#ffdfba"/><circle cx="113" cy="36" r="22" fill="#ff9465"/><path d="M0 74L36 27L64 52L87 17L160 82V110H0" fill="#7089a0"/><path d="M18 51L36 27L56 45L41 40L32 47L31 40ZM70 43L87 17L121 48L101 38L90 46L87 29Z" fill="#fff6e9"/><path d="M0 74Q41 61 91 83T160 66V110H0" fill="#548378"/><path d="M70 110Q113 95 90 87Q154 90 105 110" fill="#ffdfa5"/></svg>'
     }else if(note.startsWith('溪边速写'))panel.innerHTML=[0,1,2].map(fishArt).join('')
-    else panel.innerHTML=sticker(c,4)
+    else if(/压了一枚|压制了|窗台上开了/.test(note)){
+     const n=regions.findIndex(r=>note.includes(r.items[2]))
+     panel.innerHTML=sticker(n<0?c:n,2)
+    }else panel.innerHTML=sticker(c,4)
     el(panel,'p','',note)
    }
   }else if(tab===2){

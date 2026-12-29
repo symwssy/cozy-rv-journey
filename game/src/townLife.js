@@ -85,7 +85,11 @@ export function townLife(ctx){
     const title=array===d.goods?regions[0].goods[value]:value
     choices.push([title,()=>{
      const index=array.indexOf(value)
-     if(index>=0){array.splice(index,1);sent(title)}
+     if(index>=0){
+      array.splice(index,1)
+      if(array===d.gifts&&!array.includes(value))d.slots=d.slots.map(v=>v===value?null:v)
+      sent(title)
+     }
     }])
    }
   }

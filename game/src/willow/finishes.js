@@ -126,7 +126,7 @@ export function finishes(rv,refs,wood,salon,chime){
   hatch.animate(t,d.period,weather)
  }
  return (d,colour,clothTone)=>{
-  const {wall,ornament,cloth}=d.worn
+  const {wall,ornament,cloth,bedding}=d.worn
   stock(d)
   if(panels){
    panels.color.set(colour)
@@ -135,7 +135,7 @@ export function finishes(rv,refs,wood,salon,chime){
   if(roof)roof.color.set(d.build>1?'#f9d397':d.build?'#fbe1b5':'#ddd9cf')
   const muted=new T.Color(d.build?'#b09475':'#a89e94')
   boards.forEach(({tint,colour})=>tint.color.copy(colour).lerp(muted,d.build>=2?0:.69))
-  const furnished=wall!=null||cloth!=null||ornament!=null
+  const furnished=Object.keys(d.worn).some(slot=>slot!=='shell')||d.goods.includes(0)
   const stockTone=furnished?'#fff1dc':'#d2eaff'
   ceilingTone.set(!d.build?stockTone:d.build>1?'#ffd3a2':d.mood>1?'#ffe5c0':'#fff6e6')
   cabinLights.forEach(o=>{
@@ -145,13 +145,13 @@ export function finishes(rv,refs,wood,salon,chime){
   refs.bunting.visible=d.build>=1
   refs.cushion.visible=d.build>=1||!!d.prize||!!d.cat
   refs.pad.material=d.cat||d.build>=1?plaid:pad
-  refs.bedThrow.visible=!!d.build&&cloth!==3
-  refs.runner.visible=d.build>=1||cloth===3
-  refs.blanket.material=cloth===3?quilt:plaid
+  refs.bedThrow.visible=!!d.build&&bedding!==3
+  refs.runner.visible=d.build>=1||bedding===3
+  refs.blanket.material=bedding===3?quilt:plaid
   refs.looseDrapes=cloth==null&&!d.build&&!d.goods.includes(2)
   if(!d.goods.includes(2))refs.ties.forEach(o=>o.material.color.set(cloth===0?'#b78c60':'#ffe7c9'))
   drape.map=cloth===1||cloth===4?gingham:linen
-  drape.color.set(cloth==null&&!d.build?'#8198ad':cloth===3?'#ffeed6':clothTone)
+  drape.color.set(cloth==null&&!d.build?'#8198ad':clothTone)
   if(drape.transparent!==(cloth===2))drape.needsUpdate=true
   drape.transparent=cloth===2;drape.opacity=cloth===2?.76:1
   drape.depthWrite=cloth!==2

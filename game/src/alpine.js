@@ -1,9 +1,10 @@
 import {windowMemories} from './windowMemories'
+import {windowShelf} from './windowShelf'
 import {hudAccess} from './firstHud'
 import {showMilestone} from './milestone'
 import {fieldbook,inscription} from './fieldbook'
 import {chapterSummary} from './postscript'
-import {newLeg,restore,requirements,progress,reward,met,periods,hydrated,quietAvailable,leaveQuietly,routeOpen,quietPass,souvenirs,seals,chapterPage,snapshot,enterChapter} from './progress'
+import {newLeg,restore,requirements,progress,reward,met,periods,hydrated,quietAvailable,leaveQuietly,routeOpen,quietPass,souvenirs,seals,chapterPage,snapshot,enterChapter,bloomPots} from './progress'
 import {catalog,furnishings} from './outfit'
 import {walkingMap} from './walkingMap'
 import {photoStore} from './photos'
@@ -149,7 +150,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(d.station===2){s.weather='clear';weather()}
   d.harvested=false;d.visit++;d.pool=drawPool(d);d.taken=[];d.ticket=true;d.fed=false;d.hint=0
   d.secret=d.run>1&&!d.silk&&(d.leg===2||Math.random()<.5)
-  if(d.growth===2)d.growth=3
+  bloomPots(d)
   focus=-1;driving(false);updateHome();prepare()
   audio.playSfx('chime')
   if(revisit)route()
@@ -338,7 +339,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   d.period=p
   if(p===0){s.day++;s.weather='clear';s.todayKm=0;weather()}
   s.curtainsClosed=false;$('btn-curtain').classList.remove('active')
-  if(d.growth===2)d.growth=3
+  bloomPots(d)
   $('day-label').textContent='第 '+s.day+' 天'
   posture('sit',true);sync();updateHome();audio.playSfx('chime');save()
   toast('第 '+s.day+' 天　·　'+periods[p])
@@ -353,6 +354,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   return audio.fieldRecording(n)
  }
  const {succulent,mug,listen,takeOff}=windowMemories(context,dialog,care,()=>use('tea'),setSound)
+ const shelf=windowShelf(context,care)
  function pet(){
   if(!d.cat||s.scene!=='rv')return
   const shy=hiding(d)
@@ -373,28 +375,22 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  function care(){
   const choices=[['工位上的多肉',succulent],['旧粗陶马克杯',mug],['旧耳机',listen]]
   if(d.cat&&s.scene==='rv')choices.unshift(['看看'+d.cat+' · 喂食与抚摸',pet])
-  if(d.found[2]||d.growth)choices.push([['播种' + region().items[2] + '','给花浇水','休息一会儿','压花做书签'][d.growth],()=>{
-   if(d.growth===3){d.bookmark=true;d.growth=2;event('压了一枚' + region().items[2] + '书签')}
-   else d.growth++
-   updateHome();care()
-  }])
+  choices.push([d.build?'窗台三连花槽':'窗台种花',shelf.garden],['布置车厢',shelf.display])
   if(d.cat)choices.push(['梳毛',()=>{s.catHappyTimer=4;audio.playSfx('purr');event('给橘猫梳了毛')}],[d.follow?'让它留车':'带它散步',()=>{d.follow=!d.follow;care()}],['保存昵称',()=>{d.cat=$('petname').value.trim().slice(0,10)||d.cat;care()}])
   if(d.bookmark)choices.push(['把书签挂在窗边',()=>{d.hanging=true;updateHome()}])
   regions.forEach((r,i)=>{
    if((i===d.chapter?d:d.archives[i])?.found[3])choices.push(['回听 · '+r.items[3],()=>sound(i)])
   })
-  menu('窗台日常',(d.cat?'橘猫 · '+d.cat:'棚下的小猫会等你。')+'\n'+(d.found[2]?['种子已留好','新芽等着浇水','下一站就会开花','' + region().items[2] + '开了'][d.growth]:'在花箱边寻找' + region().items[2] + '种。'),choices,el=>{
+  menu('窗台日常',(d.cat?'橘猫 · '+d.cat:'棚下的小猫会等你。')+'\n'+(d.pots.some(p=>p?.stage===3)?'窗台上的花开了。':d.found[2]?'种子已留好。':'在花箱边寻找'+region().items[2]+'种。'),choices,el=>{
    if(d.cat){const input=document.createElement('input');input.id='petname';input.value=d.cat;el.append(input)}
   })
  }
 
  function detail(i,n=d.chapter){
   const a=n===d.chapter?d:d.archives[n],code=n*6+i,name=regions[n].items[i]
-  const options=a.given.includes(i)?[]:[0,1,2].map(k=>['摆在窗边 '+(k+1),()=>{
-   d.slots=d.slots.map(v=>v===code?null:v);d.slots[k]=code;updateHome();event('把'+name+'放在窗边')
-  }])
+  const options=a.given.includes(i)?[]:[['布置车厢',()=>shelf.arrange(code,()=>detail(i,n))]]
   if(i===3)options.push(['听一听',()=>sound(n)])
-  if(i===2&&n===d.chapter)options.push(['窗台种花',care])
+  if(i===2)options.push(['窗台种花',shelf.garden])
   menu(icons[i]+' '+name,a.found[i]+(a.given.includes(i)?' · 已赠出':''),options.concat([['返回图鉴',()=>atlas(n)]]),el=>inscription(el,n,i))
  }
  function collect(i,source){
@@ -557,7 +553,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   menu('驶离城市 · 已解锁自动驾驶','我把手从方向盘上松开了。雪线那边，天蓝得像刚洗过一样。\n\n房车会自己沿公路向前开。纸箱里的三件旧物已经安放在窗边，按 Tab 可回驾驶座。',[['到窗边坐坐',()=>posture('sit',true)],['在车里走走',()=>posture('full',true)]])
  }
  return {init,route,rest,shop,goals,manual,care,succulent,mug,listen,takeOff,walk,tick,photo,interact,atlas,book,save,event,home,outside,guide,dialog,use,endStall,
-  sunrise,pet,
+  sunrise,pet,garden:shelf.garden,
   get kitchen(){return kitchen},get counter(){return counter},
   get data(){return d},get village(){return village},get parked(){return !!d.station},get selling(){return !!counter?.active},get ending(){return d.ending},get meters(){return 1000*(d.chapter*800+d.km)},get evening(){return d.period===2},get period(){return d.period},
   get intro(){return !d.cruise},get km(){return d.cruise?d.km:d.introKm},get upgrades(){return d.upgrades},

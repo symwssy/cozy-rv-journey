@@ -10,7 +10,7 @@ import {CozyFeaturesUI} from './features'
 import {buildCabin} from './willow'
 import {preloadLife} from './life'
 import {companion} from './life/companion'
-import {desktop} from './keepsakes'
+import {desktop,planterZ} from './keepsakes'
 import {daylight,rainGlass} from './daylight'
 import {roadside} from './roadside'
 import {V,group,PI} from './studio'
@@ -63,6 +63,14 @@ function frameBench(multipleGuests=document.querySelectorAll('.stall-ticket').le
  CAM_POSTURES.galleyWork=shot(-.32+.66*k,1.59+.11*k,-1.17,-1.1,1.048,-1.17,55+29*k)
 }
 frameBench()
+function frameShelves(){
+ // Look past the lampshade, lifting the eye over the pots on narrow screens.
+ const k=THREE.MathUtils.clamp((1.65-innerWidth/innerHeight)/1.18,0,1)
+ CAM_POSTURES.pots=shot(1.04,1.486+.506*k,planterZ,1.33,1.041,planterZ,68+16*k)
+ CAM_POSTURES.ledge=shot(.61-.47*k,1.265+.27*k,-.052,1.34,1.008,-.052,46+36*k)
+ CAM_POSTURES.cabinet=shot(.28-.27*k,1.8,2.105,1.117,1.735,2.135,46+35*k)
+}
+frameShelves()
 const state = {
   day: 1,
   route: 'rainy_rest',
@@ -249,7 +257,7 @@ function trigger3DInteraction(type, screenX, screenY) {
       showToast(state.curtainsClosed ? '拉上了窗帘。' : '窗帘拉开了，光又落到桌上。');
       if(!state.curtainsClosed)trip.sunrise()
       break;
-    case 'plant':return trip.care()
+    case 'plant':return trip.garden()
     case 'succulent':return trip.succulent()
     case 'journal':
       features.openPanel('journal');
@@ -458,6 +466,7 @@ document.getElementById('zen-exit').addEventListener('click', toggleZen);
 
 window.addEventListener('resize', () => {
   frameBench()
+  frameShelves()
   worldCamera.aspect = window.innerWidth / window.innerHeight;
   worldCamera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);

@@ -5,6 +5,12 @@ import {learnRecipe,learnRecipes,mastered,hot} from './recipes.js'
 export const periods=['清晨','午后','黄昏','夜晚']
 export const moods=['雨夜','初见天光','手心回暖','吹风透气','眼中有光','元气归家']
 export const souvenirs=['牧场编织晴天娃娃','金穗挂饰','海湾贝壳风铃','车顶花篮','归乡封面印章']
+// Purchase IDs also key chapter requirements. Only the mounting point changes.
+const fixtures=['ornament','vinyl','chime','tapestry','nightlight']
+export function decorSlot(kind,n){
+ if(kind==='ornament')return fixtures[n]??kind
+ return kind==='cloth'&&n===3?'bedding':kind
+}
 export const seals=['牧场花纹','麦穗烫金','海浪印记','干花压纹','树叶印记']
 export const chapters=(d,i)=>d.chapter===i?d:d.archives[i]
 export const chapterPage=(d,i=d.chapter)=>d.pages.findIndex(p=>(p.chapter??0)===i&&(p.run??1)===d.run)
@@ -66,10 +72,20 @@ export const newLeg=()=>({
 export const hydrated=d=>Boolean(d.succulentWatered||d.mood>=2||d.chapter>=1||d.stars?.[0]>0)
 export function restore(saved={}){
  const migrate=obj=>({ ...newLeg(),period:obj.station===2?2:1,vouchers:obj.ticket?1:0,...obj })
- const d={...migrate(saved),chapter:0,archives:{},run:1,goods:[],slots:[],pages:[],growth:0,photos:[],follow:true,day:1,
+ const d={...migrate(saved),chapter:0,archives:{},run:1,goods:[],slots:[],pages:[],photos:[],follow:true,day:1,
   drinks:{},gifts:[],purchases:[],fuel:100,drive:true,coins:0,build:0,decor:[],worn:{},recipes:[],mood:0,stars:[0,0,0,0,0],
   relaxed:false,renovations:0,cruise:!!saved.started,...saved}
  d.upgrades={bar:1,coffee:1,tea:1,ice:false,scale:false,sink:false,...saved.upgrades}
+ d.pots??=d.growth?[{chapter:d.chapter,stage:d.growth}]:[]
+ delete d.growth
+ d.worn={...saved.worn}
+ for(const kind of ['ornament','cloth']){
+  const n=d.worn[kind],slot=decorSlot(kind,n)
+  if(slot!==kind){
+   d.worn[slot]??=n
+   delete d.worn[kind]
+  }
+ }
  for(const [i,old] of Object.entries(d.archives))d.archives[i]=migrate(old)
  // Keep previously bound volumes and road progress unlocked on legacy saves.
  for(let i=0;i<5;i++){
@@ -89,6 +105,14 @@ export function restore(saved={}){
  d.succulentWatered=hydrated(d)
  if(d.mugMemory&&!d.mugDrink&&hot(d.lastDrink))d.mugDrink=d.lastDrink
  return d
+}
+export function bloomPots(d){
+ for(const pot of d.pots){
+  if(pot?.stage!==2)continue
+  pot.stage=3
+  const note='窗台上开了'+regions[pot.chapter].items[2]
+  if(!d.events.includes(note))d.events.push(note)
+ }
 }
 export function requirements(d,n=d.chapter){
  const a=chapters(d,n)??newLeg(),u=d.upgrades,r=regions[n]

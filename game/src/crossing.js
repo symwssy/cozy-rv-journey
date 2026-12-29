@@ -199,6 +199,7 @@ export async function crossing(){
  }
  function present(t,pos,d,focus,talking){
   const dt=Math.min(.08,Math.max(0,t-lastTime));lastTime=t
+  coach.userData.swingCharm?.(t)
   theme(d.ending?5:d.chapter)
   const count=current!==0?0:workshopReady(d)?3:2
   if(count!==extensions){

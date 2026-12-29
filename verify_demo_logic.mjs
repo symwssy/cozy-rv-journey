@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {chapterSummary,payload,validCaption} from './game/src/postscript.js'
-import {enterChapter,progress,restore,snapshot,quietAvailable,leaveQuietly,routeOpen} from './game/src/progress.js'
+import {enterChapter,progress,restore,snapshot,quietAvailable,leaveQuietly,routeOpen,bloomPots} from './game/src/progress.js'
 import {regions} from './game/src/regions.js'
 import {availableDrinks,mastered} from './game/src/recipes.js'
 
@@ -18,6 +18,19 @@ loader.deregister()
 
 const page=chapter=>({chapter,run:1})
 const reload=d=>restore(structuredClone(d))
+test('legacy furnishings and flowers survive upgrades, travel and repeated restores',()=>{
+ const saved={worn:{ornament:2,cloth:3},growth:2,started:true}
+ const d=reload(restore(saved))
+ assert.deepEqual(d.worn,{chime:2,bedding:3})
+ assert.deepEqual(saved.worn,{ornament:2,cloth:3})
+ Object.assign(d.worn,{ornament:0,cloth:0,vinyl:1,nightlight:4})
+ assert.deepEqual(reload(d).worn,d.worn)
+ d.pots.push({chapter:0,stage:1},{chapter:0,stage:2})
+ snapshot(d);enterChapter(d,1)
+ bloomPots(d);bloomPots(d)
+ assert.deepEqual(reload(d).pots.map(p=>p.stage),[3,1,3])
+ assert.deepEqual(d.events,['窗台上开了格桑花'])
+})
 test('rainy office and manual drive remain at S0 through a reload',()=>{
  assert.equal(restore().mood,0)
  const d=restore({started:true,cruise:false,mood:1})

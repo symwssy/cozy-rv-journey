@@ -85,7 +85,7 @@ export function stockCabin(rv,refs){
    o.material=original&&(!repaint||d.worn.wall==null)?old:source
   }
   for(const o of books)o.visible=!original
-  for(const o of bedding)o.visible=!original||d.goods.includes(0)||d.worn.cloth===3
+  for(const o of bedding)o.visible=!original||d.goods.includes(0)||d.worn.bedding===3
   refs.accessories.visible=!original
   refs.rail.material.color.set(original?'#8a969f':'#db9b47')
  }

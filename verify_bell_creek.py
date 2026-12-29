@@ -1,5 +1,5 @@
 """Visit the first town in an isolated profile. Exercise the physical sites and read-only keepsakes."""
-from verify_game import art, browser, choose, click, errors, goto, page, press, pw, shot, state
+from verify_game import art, browser, camera, choose, click, errors, goto, page, press, pw, shot, state
 from verify_town import close, visit
 
 def first_walk():
@@ -87,12 +87,84 @@ def dawn():
     assert "日出" in body and "溪边速写" in body
     shot("bell-mementos")
 
+def prize():
+    goto("meadow",out=True,station=2,km=800,visit=2,period=1,stars=[2,0,0,0,0],
+         found={i:"铃溪镇" for i in range(6)},made="彩色织带",maker="player",
+         decor=["0-ornament","0-cloth","1-ornament","2-ornament","3-cloth"],
+         worn={"cloth":3,"ornament":1})
+    press("m")
+    page.locator(".wm-place").filter(has_text="房车侧门").first.click()
+    shot("bell-star")
+    assert state()["stars"][0]==3
+    press("e")
+    page.wait_for_selector("[data-scene=rv]")
+    press("u")
+    choose("涂料与软装")
+    for item in ["暖黄星星灯","米白亚麻帘","玻璃风铃"]:
+        choose(item)
+    equipped={"ornament":0,"cloth":0,"vinyl":1,"chime":2,"bedding":3}
+    assert state()["worn"]==equipped,state()["worn"]
+    shot("bell-decor")
+    choose("玻璃风铃")
+    del equipped["chime"]
+    page.reload()
+    page.wait_for_selector("#loading-screen.fade-out",state="attached")
+    assert state()["worn"]==equipped
+
+def garden():
+    goto("rv",station=2,km=800,visit=2,period=1,build=1,growth=1,
+         found={0:"溪畔",1:"铃溪镇",2:"花箱"},gifts=["牧场奶糖"])
+    def shelf(name):
+        press("m")
+        choose("窗台与猫")
+        choose(name)
+    shelf("三连花槽")
+    choose("二号盆")
+    choose("三号盆")
+    choose("一号盆")
+    choose("二号盆")
+    assert [p["stage"] for p in state()["pots"]]==[2,2,1]
+    shot("bell-seeds")
+    close()
+    camera("sleep")
+    click('[data-period="1"]')
+    shelf("三连花槽")
+    assert [p["stage"] for p in state()["pots"]]==[3,3,1]
+    shot("bell-bloom")
+    page.set_viewport_size({"width":390,"height":812})
+    shot("bell-bloom-mobile")
+    page.set_viewport_size({"width":1280,"height":720})
+    choose("一号盆")
+    assert state()["bookmark"] and [p["stage"] for p in state()["pots"]]==[2,3,1]
+    choose("回到窗台")
+    choose("布置车厢")
+    for place,item in enumerate(["牧场奶糖","白纹石","旧牧铃"],1):
+        choose(item)
+        choose("摆在壁架 "+str(place))
+        if place==1:
+            choose("转动")
+        if place<3:
+            choose("返回")
+    shot("bell-shelf")
+    assert state()["slots"]==[None]*3+["牧场奶糖",0,1] and state()["angles"]["牧场奶糖"]==1
+    choose("摆在窗边 2")
+    shot("bell-ledge")
+    assert state()["slots"]==[None,1,None,"牧场奶糖",0,None]
+    page.reload()
+    page.wait_for_selector("#loading-screen.fade-out",state="attached")
+    press("j")
+    click(".rb-cab-nav button:nth-child(2)")
+    body=page.locator(".rb-cab-body").inner_text()
+    assert "开了格桑花" in body and "格桑花书签" in body,body
+    assert not page.locator(".rb-cab-body button").count()
+
 if __name__=="__main__":
     import sys
     page.set_default_timeout(9000)
     try:
-        for section in sys.argv[1:] or ["first","again","dawn"]:
-            {"first":first_walk,"again":again,"dawn":dawn}[section]()
+        sections={"first":first_walk,"again":again,"dawn":dawn,"prize":prize,"garden":garden}
+        for section in sys.argv[1:] or sections:
+            sections[section]()
         assert not errors,errors
         print("Bell Creek passed")
     except Exception:
