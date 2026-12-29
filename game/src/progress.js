@@ -1,3 +1,4 @@
+import {fare,supplies,newRanch,settleTown,discover,milkMenu} from './pasture.js'
 import {chapterSummary,uniquePhotos} from './postscript.js'
 import {regions} from './regions.js'
 import {learnRecipe,learnRecipes,mastered,hot} from './recipes.js'
@@ -18,20 +19,20 @@ export const chapterPage=(d,i=d.chapter)=>d.pages.findIndex(p=>(p.chapter??0)===
 const afterChapter=[2,3,4,4,5]
 // Let first-time visitors finish their first stop before opening the workshop.
 export const workshopReady=d=>d.build>0||d.chapter>0||d.returnTrip?.chapter>0||
- (d.mood>=2&&(d.station===2||d.visit>1))
+ (d.mood>=2&&(d.station>0||d.visit>1))
 export const quietPass=(d,n=0)=>n===0&&!!d.pages[chapterPage(d,n)]?.quiet
-export const routeOpen=(d,n=d.chapter)=>d.stars[n]>0||quietPass(d,n)
-export const quietAvailable=d=>d.chapter===0&&d.cruise&&d.station===2&&d.km>=800&&!d.returnTrip&&!routeOpen(d)
+export const routeOpen=(d,n=d.chapter)=>n===0?chapters(d,0)?.fareEarned>=fare:d.stars[n]>0
+export const quietAvailable=d=>d.chapter===0&&d.cruise&&d.station>0&&!d.returnTrip&&routeOpen(d)&&chapterPage(d)<0
 const canBindPasture=d=>d.chapter===0&&d.cruise&&d.station>0&&chapterPage(d)<0
 function pasturePage(d,quiet,km=d.km){
- return {...chapterSummary({...d,km}),quiet,made:d.made,maker:d.maker,automatic:true}
+ return {...chapterSummary({...d,km}),eventCount:d.events.length,quiet,made:d.made,maker:d.maker,automatic:true}
 }
 function bindPasture(d,quiet){
  d.mood=Math.max(d.mood,afterChapter[0])
  const page=pasturePage(d,quiet)
  if(quiet){
   page.title='雪线下的慢车'
-  page.body='在铃溪镇停过两次，窗外的山影一点点拉长。'+(page.photoCount?'我拍下了路上的风景。':'')+'我在车里安静地看了一会儿。走过八百公里，才发觉今天没看过几次表。'
+  page.body='在铃溪镇歇脚，窗外的山影一点点拉长。'+(page.photoCount?'我拍下了路上的风景。':'')+'我在车里安静地看了一会儿。走过八百公里，才发觉今天没看过几次表。'
  }
  d.pages.push(page)
 }
@@ -41,7 +42,7 @@ function updatePasturePage(d){
  if(d.chapter!==0||d.returnTrip)return
  const index=chapterPage(d),page=d.pages[index]
  if(!page?.automatic||page.quiet)return
- if(page.made!==d.made||page.maker!==d.maker||
+ if(page.made!==d.made||page.maker!==d.maker||page.eventCount!==d.events.length||
     Object.keys(page.found??{}).length!==Object.keys(d.found).length||
     page.photoCount!==uniquePhotos(d.photos.filter(p=>(p.run??1)===d.run&&(p.chapter??0)===0)).length){
   d.pages[index]=pasturePage(d,false,page.distance)
@@ -67,7 +68,7 @@ export const newLeg=()=>({
  km:0,leg:1,station:0,pool:[],taken:[],found:{},miss:Array(6).fill(0),given:[],events:[],visit:0,
  ticket:false,vouchers:0,met:false,made:'',stage:0,project:null,maker:'',clerkMet:false,sorted:false,watered:false,
  posted:false,harvested:false,fish:[],storyBeat:0,fed:false,delivery:0,hint:0,secret:false,silk:false,
- townMemory:{},toolsSorted:false,period:1,sales:0,salesS:0,newSales:0,customSales:0,advancedS:0,mirrorServed:false
+ ranch:newRanch(),friendship:{},fareEarned:0,supplies:supplies(),townMemory:{},toolsSorted:false,period:1,sales:0,salesS:0,newSales:0,customSales:0,advancedS:0,mirrorServed:false
 })
 export const hydrated=d=>Boolean(d.succulentWatered||d.mood>=2||d.chapter>=1||d.stars?.[0]>0)
 export function restore(saved={}){
@@ -75,6 +76,7 @@ export function restore(saved={}){
  const d={...migrate(saved),chapter:0,archives:{},run:1,goods:[],slots:[],pages:[],photos:[],follow:true,day:1,
   drinks:{},gifts:[],purchases:[],fuel:100,drive:true,coins:0,build:0,decor:[],worn:{},recipes:[],mood:0,stars:[0,0,0,0,0],
   relaxed:false,renovations:0,cruise:!!saved.started,...saved}
+ d.archives={...d.archives}
  d.upgrades={bar:1,coffee:1,tea:1,ice:false,scale:false,sink:false,...saved.upgrades}
  d.pots??=d.growth?[{chapter:d.chapter,stage:d.growth}]:[]
  delete d.growth
@@ -87,6 +89,15 @@ export function restore(saved={}){
   }
  }
  for(const [i,old] of Object.entries(d.archives))d.archives[i]=migrate(old)
+ if(d.archives[0]&&saved.archives[0].fareEarned==null&&d.chapter>0)d.archives[0].legacyVisit=true
+ // Separate the old shared relationship table by home town.
+ if(saved.friendship&&saved.fareEarned==null){
+  for(const [i,r] of regions.entries()){
+   const leg=chapters(d,i)
+   if(!leg)continue
+   leg.friendship={...Object.fromEntries(Object.entries(saved.friendship).filter(([id])=>id===r.host||id===r.clerk||id.startsWith(r.town))),...leg.friendship}
+  }
+ }
  // Keep previously bound volumes and road progress unlocked on legacy saves.
  for(let i=0;i<5;i++){
   if(!saved.stars&&!quietPass(d,i)&&(chapterPage(d,i)>=0||i<d.chapter))d.stars[i]=1
@@ -94,6 +105,15 @@ export function restore(saved={}){
   if((i>0||!Array.isArray(saved.recipes))&&(town?.met||town?.clerkMet))learnRecipes(d,i)
  }
  const pasture=chapters(d,0)
+ settleTown(pasture)
+ if(pasture){
+  for(const [i,role] of ['shepherd','shopkeeper'].entries()){
+   const key='铃溪镇·'+['朵央','绫姨'][i],old=d.stallBook?.regulars?.['铃溪镇·'+role]
+   if(old)d.stallBook.regulars[key]??=old
+   const value=pasture.friendship[key.slice(4)]
+   if(value!=null)pasture.friendship[key]??=value
+  }
+ }
  if(pasture?.townMemory?.pickedBefore||pasture?.harvested||d.orchardFruits?.includes('红苹果'))learnRecipe(d,'果汁')
  // Saves from the original tutorial counted the city viaduct as pasture mileage.
  if(!d.started)d.hudVersion=1
@@ -127,6 +147,12 @@ export function requirements(d,n=d.chapter){
  if(n===2)basic.push([a.customSales>0,'接待一单定制饮品'])
  if(n===3)basic.push([d.build>=1,'请工匠完成一次硬装'])
  basic.push([chapterPage(d,n)>=0,n===0?'达成后自动收录章末手账':'第二站收好本章手账'])
+ if(!n){
+  const b=a.ranch
+  const expert=[[b.work.milk&&b.work.cream,'挤奶并分离奶油'],[b.work.shear&&b.work.spin&&b.handmade,'剪毛、纺线并织带'],[milkMenu.filter(k=>b.receipts[k]).length>=2,'售出两种当地奶饮']]
+  const collector=[[b.ending,'完成《第一声牧铃》'],[b.handmade,'亲手织带'],[d.slots.some(k=>Number.isInteger(k)&&k>=0&&k<6||['老奶瓶','旧铜铃挂件','牧场奶糖',...b.awards].includes(k))||d.goods.includes(2),'陈列一件本地纪念物']]
+  return [basic,expert,collector]
+ }
  const expert=[
   [a.salesS>=perfect&&(n!==4||a.advancedS>0),'售出 '+Math.min(a.salesS,perfect)+' / '+perfect+' 杯 S 级饮品'+(n===4?'，含拿铁或摩卡':'')],
   [[d.decor.some(id=>!id.endsWith('-ornament')),d.build>=1,u.coffee>=2||u.ice||u.tea>=2,u.bar>=2,u.coffee>=3][n],
@@ -144,6 +170,7 @@ export const reward=(n,i)=>[40+n*20,[60,80,100,120,150][n],0][i]
 export const met=checks=>checks.every(([ok])=>ok)
 export function progress(d){
  const notices=[]
+ if(!d.chapter&&d.station)discover(d,notices)
  // In the pasture the two hosts teach separate recipes during their own introductions.
  if(d.chapter>0&&(d.met||d.clerkMet)){
   const names=learnRecipes(d)

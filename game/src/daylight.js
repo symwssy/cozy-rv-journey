@@ -40,6 +40,7 @@ export function daylight(scene,town=false){
  sun.shadow.mapSize.setScalar(town?2048:1536)
  sun.shadow.bias=-.00024;sun.shadow.normalBias=town?.021:.004
  scene.add(hemisphere,sun)
+ if(town)scene.add(sun.target)
  const rand=seeded(543),coords=[]
  for(let j=0;j<2600;j++){
   const a=rand()*2*PI
@@ -92,8 +93,15 @@ export function daylight(scene,town=false){
    ambientStrength=night?.86:(town?1.8:1.42)*(wet?.7:evening?.88:1)
    ambientColor.set(night?'#8b9eca':wet?'#adbfdd':snow?'#dfecff':evening?'#ffdfba':town?'#fffbec':'#fff5e5')
    fogColor.set(night?'#253454':dawn?'#ffd9cf':wet?'#9baabd':snow?'#dce6ef':evening?'#f7d7ba':'#bedfea')
+   if(town)sun.target.position.set(0,0,0)
    sun.position.set(...(evening?[18,7,13]:dawn?[19,8,-14]:town?[13,25,16]:[17,9,-9]))
    sun.shadow.needsUpdate=true
+  }
+  if(town){
+   // Keep the shadow texels on nearby animals and buildings as the player walks.
+   sun.position.sub(sun.target.position)
+   sun.target.position.set(Math.round(cam.position.x),Math.round(cam.position.y)-1,Math.round(cam.position.z))
+   sun.position.add(sun.target.position)
   }
   if(blend.value<1&&skyMat.map.image)blend.value=Math.min(1,blend.value+dt/3)
   scene.background.lerp(skyColor,mix)

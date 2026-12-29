@@ -8,7 +8,7 @@ export function showMilestone(notices, quiet = false) {
   el.setAttribute('role','status')
   const title = document.createElement('strong')
   title.textContent = notices.join('　·　')
-  el.append(title,quiet ? '回访星章已补领，原来的手账仍在。' : '章末手账已自动收录，可以安心启程了。')
+  el.append(title,quiet ? '回访星章已补领，原来的手账仍在。' : '章末手账已自动收录，路费进度见路线册。')
   if (el.showPopover) el.popover = 'manual'
   clearTimeout(timer)
   document.getElementById('milestone')?.remove()

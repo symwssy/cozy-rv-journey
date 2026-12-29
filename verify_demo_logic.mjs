@@ -1,21 +1,12 @@
 // Run with Node 22.15+ or 24. No browser storage or build files are touched.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {registerHooks} from 'node:module'
+import {bellLife} from './game/src/bellLife.js'
 import {chapterSummary,payload,uniquePhotos,validCaption} from './game/src/postscript.js'
 import {canPlace,captionSource,fitPiece,layoutPieces,localCaption,materials,restorePieces,sheetKey} from './game/src/scrapbook.js'
 import {enterChapter,progress,restore,snapshot,quietAvailable,leaveQuietly,routeOpen,bloomPots} from './game/src/progress.js'
-import {regions} from './game/src/regions.js'
+import {locationOf} from './game/src/pasture.js'
 import {availableDrinks,mastered} from './game/src/recipes.js'
-
-// Resolve the same extensionless imports as Vite. No rendering is needed to
-// exercise townLife.interact, so omit the stylesheet side effects.
-const loader=registerHooks({resolve(specifier,context,next){
- if(specifier.endsWith('.css'))return {shortCircuit:true,url:'data:text/javascript,'}
- return next(/^\.\/[^.]+$/.test(specifier)?specifier+'.js':specifier,context)
-}})
-const {townLife}=await import('./game/src/townLife.js')
-loader.deregister()
 
 const page=chapter=>({chapter,run:1})
 const reload=d=>restore(structuredClone(d))
@@ -107,8 +98,8 @@ test('either conversation or two finds plus two sales bind one first-stop page',
   assert.deepEqual([routeOpen(d),d.coins,d.pages.length,d.mood],[false,0,0,1])
   d.sales++
   progress(d)
-  assert.deepEqual([routeOpen(d),d.coins,d.pages.length,d.mood,d.stars[0]],[true,40,1,2,1])
-  assert.deepEqual([d.pages[0].distance,d.pages[0].mood,d.pages[0].quiet],[400,2,false])
+  assert.deepEqual([routeOpen(d),d.coins,d.pages.length,d.mood,d.stars[0]],[false,40,1,2,1])
+  assert.deepEqual([d.pages[0].distance,d.pages[0].mood,d.pages[0].quiet],[800,2,false])
   const after=reload(d)
   progress(after)
   assert.deepEqual([after.coins,after.pages.length,after.stars[0]],[40,1,1])
@@ -129,14 +120,17 @@ test('a later craft, find or photo updates the same page at its original distanc
  early.body='迟到的旧配文'
  assert.match(d.pages[0].body,/亲手做了手编织带/)
  assert.equal(d.pages[0].found[3],d.found[3])
- assert.deepEqual([d.pages.length,d.pages[0].distance,d.pages[0].photoCount,d.coins],[1,400,1,40])
+ assert.deepEqual([d.pages.length,d.pages[0].distance,d.pages[0].photoCount,d.coins],[1,800,1,40])
 })
-test('quiet passage at 800km is free and permits earning a single star on return',()=>{
+test('quiet passage at 800km requires earned fare and permits earning a single star on return',()=>{
  const d=restore({started:true,station:1,km:400})
  assert.equal(leaveQuietly(d),false)
  Object.assign(d,{leg:2,station:2,km:799})
  assert.equal(quietAvailable(d),false)
  d.km=800
+ d.coins=999
+ assert.equal(leaveQuietly(d),false)
+ d.coins=0;d.fareEarned=120
  assert.ok(leaveQuietly(d))
  assert.equal(leaveQuietly(d),false)
  progress(d)
@@ -179,107 +173,67 @@ test('a sale is not a handicraft and a delegated ribbon stays delegated',()=>{
  assert.match(chapterSummary(d).body,/请朵央代做了手编织带/)
 })
 
-function greet(d,site=4){
- let line
- const life=townLife({data:d,menu:(_,s)=>line=s,region:()=>regions[d.chapter],
-  left:()=>[],event:t=>d.events.push(t),save:()=>{}})
- life.interact(site)
+function greet(d,i=0){
+ let line,choices
+ const life=bellLife({data:d,menu:(_,s,buttons)=>{line=s;choices=buttons},away:()=>[],
+  event:t=>d.events.push(t),save:()=>{}})
+ life.interact(locationOf(d,i))
+ choices.find(([text])=>text.startsWith('和'+['朵央','绫姨','卓叔','阿梨','青禾','洛桑'][i]))[1]()
  return line
 }
-test('each pasture host teaches just their recipe in either order',()=>{
- for(const first of [4,9]){
-  const d=restore({started:true,station:1,visit:1,sales:2,salesS:2,decor:['0-shell']})
-  const expected=first===4?'花茶':'牧场鲜奶拿铁'
-  const line=greet(d,first)
-  assert.match(line,first===4?/舒缓花茶已收入菜单/:/牧场鲜奶拿铁已收入菜单（添置咖啡机 Lv\.2 即可制作）/)
-  assert.doesNotMatch(line,first===4?/拿铁/:/花茶/)
-  assert.doesNotMatch(greet(d,first),/已收入菜单/)
-  progress(d)
-  const resumed=reload(d)
-  assert.deepEqual(resumed.recipes,[expected])
-  assert.equal(mastered(resumed),false)
-  assert.equal(resumed.stars[0],first===4?1:0)
-  assert.match(greet(resumed,first===4?9:4),/已收入菜单/)
-  progress(resumed)
-  assert.equal(mastered(resumed),true)
-  assert.equal(resumed.stars[0],2)
-  assert.deepEqual(availableDrinks(resumed),['手冲咖啡','花茶'])
-  resumed.upgrades.coffee=2
-  assert.deepEqual(availableDrinks(resumed),['手冲咖啡','花茶','牧场鲜奶拿铁'])
+test('three teachers remember separate recipes, visits and real orders',()=>{
+ for(const order of [[1,0,3],[3,0,1]]){
+  let d=restore({started:true,station:1})
+  assert.deepEqual(availableDrinks(d),['手冲咖啡','牧场热牛奶'])
+  for(const i of order){
+   greet(d,i);d=reload(d)
+   assert.equal(d.ranch.people[i].talks,1)
+  }
+  assert.equal(mastered(d),true)
+  d.upgrades.coffee=2
+  assert.equal(availableDrinks(d).length,5)
+  assert.doesNotMatch(greet(d),/上次那杯/)
+  d.stallBook={regulars:{'铃溪镇·朵央':{drink:'花茶'}}}
+  assert.match(greet(reload(d)),/上次那杯花茶/)
+  assert.doesNotMatch(greet(d,1),/上次那杯/)
  }
 })
-test('the pasture three-star fixture needs both meetings, with or without an existing menu',()=>{
- const earned={started:true,station:2,km:800,sales:2,salesS:2,met:true,
-  made:'手编织带',decor:['0-shell'],found:Object.fromEntries(Array.from({length:6},(_,i)=>[i,'散步']))}
- const old=restore({...earned,recipes:['花茶','牧场鲜奶拿铁']})
- progress(old)
- assert.deepEqual(old.recipes,['花茶','牧场鲜奶拿铁'])
- assert.equal(old.stars[0],1)
- greet(old,9)
- progress(old)
- assert.deepEqual([old.stars[0],old.coins],[3,100])
- const d=restore({...earned,clerkMet:true})
+test('stars pay once in order and cannot substitute for fare',()=>{
+ const d=restore({started:true,station:2,km:800,sales:2,met:true,found:{0:'散步'}})
+ progress(d)
+ assert.deepEqual([d.stars[0],d.coins],[1,40])
+ Object.assign(d.ranch,{work:{milk:true,cream:true,spin:true,shear:true},receipts:{牧场热牛奶:1,云顶奶盖咖啡:1},handmade:true})
+ progress(d)
+ assert.deepEqual([d.stars[0],d.coins],[2,100])
+ d.ranch.ending='keep';d.slots=[0]
  progress(d)
  const after=reload(d)
  progress(after)
- assert.deepEqual([after.stars[0],after.coins],[3,100])
+ assert.deepEqual([after.stars[0],after.coins,after.pages.length,routeOpen(after)],[3,100,1,false])
 })
 test('old saves keep recorded menus and recover missing recipes from the correct town',()=>{
  assert.deepEqual(restore({met:true}).recipes,['花茶'])
  assert.deepEqual(restore({clerkMet:true}).recipes,['牧场鲜奶拿铁'])
  const old=restore({met:true,recipes:['果汁']})
  assert.deepEqual(old.recipes,['果汁'])
- assert.match(greet(old),/舒缓花茶已收入菜单/)
+ assert.match(greet(old),/舒缓花茶/)
  assert.deepEqual(old.recipes,['果汁','花茶'])
  assert.deepEqual(restore({chapter:1,archives:{0:{clerkMet:true}}}).recipes,['牧场鲜奶拿铁'])
  assert.deepEqual(restore({chapter:1,met:true}).recipes,['果汁','焦香麦茶'])
  assert.deepEqual(restore({townMemory:{pickedBefore:true}}).recipes,['果汁'])
  assert.deepEqual(restore({orchardFruits:['红苹果']}).recipes,['果汁'])
 })
-test('the first actual apple click unlocks juice, even before either host is met',()=>{
- const d=restore({started:true,station:1,visit:1})
- const nodes=[]
- const previous=globalThis.document
- globalThis.document={createElement(){
-  const el={append(){},style:{},classList:{add(){}},setAttribute(){}}
-  nodes.push(el)
-  return el
- }}
- try{
-  const life=townLife({data:d,region:()=>regions[0],audio:{playSfx(){}},save:()=>{},
-   event:t=>d.events.push(t),menu:(_title,_text,_choices,draw)=>draw({append(){}})})
-  life.interact(15)
-  assert.deepEqual(availableDrinks(d),['手冲咖啡'])
-  const apples=nodes.filter(el=>el.className==='sw-fruit')
-  apples[0].onclick()
-  assert.deepEqual(availableDrinks(d),['手冲咖啡','果汁'])
-  assert.match(nodes.find(el=>el.className==='sw-note').textContent,/鲜榨果汁已收入菜单/)
-  apples[0].onclick()
-  apples[1].onclick()
-  assert.deepEqual(d.orchardFruits,['红苹果','红苹果'])
-  assert.deepEqual(reload(d).recipes,['果汁'])
-  assert.equal(mastered(d),false)
- }finally{
-  if(previous===undefined)delete globalThis.document
-  else globalThis.document=previous
- }
+test('old fruit stays in storage and cannot become an order',()=>{
+ const d=restore({started:true,station:2,orchardFruits:['红苹果'],recipes:['果汁']})
+ assert.deepEqual(availableDrinks(d),['手冲咖啡','牧场热牛奶'])
+ assert.deepEqual(reload(d).orchardFruits,['红苹果'])
+ assert.equal(mastered(d),false)
 })
-test('only a real return with a player craft recalls the chosen colours',()=>{
- const r=regions[0]
- const d=restore({started:true,station:1,visit:1})
- assert.ok(greet(d).includes(r.line))
- Object.assign(d,{maker:'player',made:'手编织带'})
- assert.ok(!greet(d).includes(r.again))
- Object.assign(d,{visit:2,station:2})
- assert.ok(greet(d).includes(r.again))
- assert.ok(!greet(reload(d)).includes(r.again))
- const delegated=restore({started:true,met:true,station:2,visit:2,made:'手编织带',maker:'host'})
- assert.ok(!greet(delegated).includes(r.again))
- const skipped=restore({started:true,met:true,station:2,visit:2})
- assert.ok(!greet(skipped).includes(r.again))
- const newGuest=restore({started:true,station:2,visit:2})
- assert.ok(greet(newGuest).includes(r.line))
- assert.ok(!greet(newGuest).includes(r.again))
+test('only a handmade ribbon has a remembered colour pair',()=>{
+ const d=restore({started:true,station:2,met:true,made:'手编织带',maker:'host'})
+ assert.doesNotMatch(greet(d),/记得你的配色/)
+ d.ranch.handmade=true;d.ranch.threads=['松绿','靛蓝']
+ assert.match(greet(reload(d)),/松绿和靛蓝/)
 })
 
 test('legacy tutorial distance remains separate from chapter mileage after reload',()=>{

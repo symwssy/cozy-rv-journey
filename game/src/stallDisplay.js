@@ -351,7 +351,7 @@ export function slotZ(slot,count){
 }
 
 export function visitor(person){
- const m=createPerson(person.role,person.ch),root=m.root
+ const m=createPerson(person.look||person.role,person.ch),root=m.root
  if(person.mirror){
   const torso=root.getObjectByName('torso')
   const knot=group(torso,0,1.238,.129)

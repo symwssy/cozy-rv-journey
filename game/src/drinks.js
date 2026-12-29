@@ -1,5 +1,6 @@
 import {group,PI,V} from './studio.js'
 import {workbench} from './brewRig.js'
+import {currentDrink,shortage,consume,pantry} from './pasture.js'
 import {book,recipeFor,hot,learned,needsEquipment,drinkCount,putDrink,salePrice,pastureLatte} from './recipes.js'
 import {steps,instrument,judge,grades,level,progressAt,elapsedAt,quality,fraction,portions} from './brewRules.js'
 import {clamp,ease,prepareBrew,freshStage,prepFor,toolFor,washing} from './brewSession.js'
@@ -142,11 +143,30 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   const title=tag(shelf,'div','brew-caption')
   tag(title,'b','',refs.stallOrder?refs.stallOrder.name+'想喝'+refs.stallOrder.preference:'今天想做点什么？')
   tag(title,'span','','按住器具或空格操作')
+  if(data.chapter===0){
+   tag(shelf,'small','',pantry(data))
+   if(data.upgrades.sink)button(shelf,'brew-link',data.ranch.autoWater?'定量供水 · 已开':'定量供水 · 已关',()=>{
+    data.ranch.autoWater=!data.ranch.autoWater;save();list()
+   })
+   if(data.upgrades.coldStore){
+    const prepared=data.ranch.prepared??={beans:0,milk:0}
+    const row=tag(shelf,'div','brew-options')
+    for(const [id,label] of [['beans','备粉'],['milk','备奶']]){
+     const reserve=button(row,'brew-link',label+' '+prepared[id]+'/'+data.supplies[id],()=>{
+      prepared[id]++;save();list()
+     })
+     reserve.disabled=prepared[id]>=data.supplies[id]
+    }
+    button(row,'brew-link','取消预备',()=>{data.ranch.prepared={beans:0,milk:0};save();list()})
+    const stock=Object.keys(book).filter(n=>currentDrink(data,n)&&have(n)).map(n=>n+' × '+have(n))
+    tag(shelf,'small','','成品 · 可递杯　'+(stock.join('　')||'空')+'　预备份数含在库存内，成杯时扣除。')
+   }
+  }
   const choices=tag(shelf,'div','brew-recipes')
-  const names=Object.keys(book).filter(n=>learned(data,n)||brew().stages[n])
+  const names=Object.keys(book).filter(n=>currentDrink(data,n)&&(learned(data,n)||brew().stages[n]))
   const priority=n=>n===refs.stallOrder?.preference?-2:brew().stages[n]?-1:needsEquipment(data,n)?1:0
   for(const name of names.sort((a,b)=>priority(a)-priority(b))){
-   const item=recipeFor(data,name,brew().stages[name]),needs=needsEquipment(data,name)
+   const item=recipeFor(data,name,brew().stages[name]),needs=needsEquipment(data,name)||shortage(data,name)
    const b=button(choices,'brew-pick','',()=>start(name))
    b.setAttribute('aria-label',name)
    b.disabled=!!needs
@@ -161,7 +181,7 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   if(refs.stallOpen)button(shelf,'brew-orders','返回摊位',leave)
  }
  function start(name){
-  if(!Object.hasOwn(book,name)||(!brew().pending&&!brew().spill&&needsEquipment(data,name)))return list()
+  if(!Object.hasOwn(book,name)||(!brew().pending&&!brew().spill&&(needsEquipment(data,name)||shortage(data,name))))return list()
   choice=name
   message=''
   if(!brew().pending)brew().stages[name]??=freshStage(data,name)
@@ -315,9 +335,24 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
    band(screen.sweet,m.sweet)
    screen.band.textContent='理想 '+m.sweet.join('–')+m.unit
    if(info[2]==='toggle'){
-    b.textContent=id==='heat'?(actionTimer?'提壶离火':'点火烧水'):(actionTimer?'停止焖煮':'注水焖煮')
+    b.textContent=id==='warm'?(actionTimer?'关火':'小火温奶'):id==='heat'?(actionTimer?'提壶离火':'点火烧水'):(actionTimer?'停止焖煮':'注水焖煮')
    }else{
     b.textContent=actionTimer?(held?'松手停止':'点按停止'):'按住'+(id==='brew'?'注水':info[0])
+   }
+   if(!data.chapter&&!actionTimer){
+    const preset=data.ranch.temperature??={}
+    const grinder=id==='grind'&&data.upgrades.grinder
+    const heat=id==='heat'&&data.upgrades.coffee>=2
+    const ground=id==='grind'&&data.ranch.prepared?.beans
+    const milk=id==='milk'&&data.ranch.prepared?.milk
+    if(grinder||heat||ground||milk){
+     const desired=heat?preset[choice]??Math.round((m.sweet[0]+m.sweet[1])/2):Math.round((m.sweet[0]+m.sweet[1])/2)
+     button(aside,'brew-parallel',heat?'恒温 '+desired+'°C':ground?'取预备粉':milk?'取预备奶':'电磨一份',()=>{
+      if(ground||milk){s.progress=fraction(m,desired);judgeReading();return}
+      run(m.seconds);actionTimer.preset=Math.max(desired,level(m,s.progress));refresh()
+      if(grinder){sound('grind');if(data.cat)state.catListening=3}
+     })
+    }
    }
    const extra=parallel()
    if(extra&&actionTimer){
@@ -377,8 +412,8 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   document.body.classList.add('brewing')
   document.getElementById('toast')?.classList.add('hidden')
   posture(refs.stallOpen?'stallWork':'galleyWork',true)
-  const wanted=brew().pending?.name||brew().spill?.name||name||brew().active
-  if(wanted)start(wanted)
+  const wanted=brew().pending?.name||brew().spill?.name||name||(!refs.stallOpen&&brew().active)
+  if(wanted&&(currentDrink(data,wanted)||brew().pending||brew().spill))start(wanted)
   else list()
  }
  function resolveCup(store){
@@ -402,6 +437,12 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   save()
  }
  function finishCup(s){
+  if(!consume(data,choice)){
+   s.step=s.actions.length-1
+   toast(shortage(data,choice))
+   return list()
+  }
+  if(data.chapter===0&&choice==='果汁')s.fruit='红苹果'
   const cup={...quality(s.marks),mods:[...s.mods],readings:s.readings}
   if(choice===pastureLatte&&data.chapter===0)cup.pattern=data.stars?.[0]>=2&&s.pattern==='flower'?'flower':'heart'
   if(s.fruit){
@@ -434,6 +475,9 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   message=''
   if(s.step>=s.actions.length)return finishCup(s)
   if(latePrep){s.progress=u;run(.8)}
+  else if(!data.chapter&&current()==='water'&&data.upgrades.sink&&data.ranch.autoWater){
+   run(1.6);sound('water')
+  }
   refresh();save()
  }
  function fail(reason){
@@ -453,6 +497,7 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   }
   if(result.grade==='X')return fail(result.reason)
   s.readings[id]=v
+  if(!data.chapter&&id==='heat'&&data.upgrades.coffee>=2)(data.ranch.temperature??={})[choice]=v
   if(id==='tamp')s.tampPerfect=result.grade==='S'
   s.marks.push(result)
   if(id==='soda'&&s.foam>=.85)s.marks.push({grade:s.foam>=.98?'B':'A',reason:'泡沫有些高'})
@@ -495,6 +540,9 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   if(!m){
    if(s.progress>=1)advance()
    return
+  }
+  if(actionTimer.preset!=null&&level(m,s.progress)>=actionTimer.preset){
+   s.progress=fraction(m,actionTimer.preset);judgeReading();return
   }
   if(current()==='soda'){
    s.foam=(s.foam||0)+(s.progress-actionTimer.previous)*(s.tilted?.87:data.relaxed?1.18:1.8)

@@ -16,11 +16,13 @@ const inventory=editions.flatMap((a,n)=>bins.map((slot,k)=>({
  key:n+'-'+slot,slot:decorSlot(slot,n),n,name:a[k],color:a[k+4],cost:k<2?a[7]:k===2?50+n*10:70+n*10
 })))
 const equipment=[
- ['coffee',2,120,'黄铜温控壶与蒸汽杆','解锁牧场拿铁，咖啡售价增加 30%'],
- ['coffee',3,280,'半自动意式咖啡机','可制作松子摩卡，咖啡售价增加 60%'],
+ ['grinder',true,45,'电动磨豆机','一份自动停机，也可继续手摇。'],
+ ['coldStore',true,35,'分格冷藏柜','查看原料、成品与预备份数。'],
+ ['coffee',2,120,'黄铜温控壶与蒸汽杆','可制作牧场拿铁，配有蒸汽杆'],
+ ['coffee',3,280,'半自动意式咖啡机','可精细控制压粉与萃取'],
  ['scale',true,70,'电子秤与刻度杯','看清杯壁水位与理想刻度'],
  ['tea',2,110,'恒温茶炉与杠杆压汁器','茶饮售价增加 25%'],
- ['sink',true,90,'高压冲杯水槽','加快清理和冲洗'],
+ ['sink',true,90,'高压冲杯水槽','加快冲洗。铃溪镇可开启定量供水，接满一壶自动停。'],
  ['ice',true,240,'便携制冰气泡台','解锁花田冷泡果茶，冷饮售价增加 50%'],
  ['bar',2,140,'加长暖木延伸吧台','加装遮阳棚，留出更多等候位置'],
  ['bar',3,300,'露营咖啡吧','让三位客人一起坐坐'],
@@ -50,6 +52,8 @@ export function catalog({data:d,menu,event,toast,audio,save,updateHome,reflect})
  function tools(){
   const entries=[]
   for(const [k,v,c,name,note,gate=0] of equipment){
+   if(!d.chapter&&['tea','ice','tires','gimbal'].includes(k))continue
+   if(d.chapter&&['grinder','coldStore'].includes(k))continue
    if(v===3&&d.upgrades[k]<2)continue
    const owned=d.upgrades[k]>=v,locked=!owned&&gate>reached()
    entries.push([(owned?'✓ ':locked?'◇ ':'')+name+(!owned?' · '+c:''),()=>menu(name,note+(locked?'\n从第 '+(gate+1)+' 章开放。':''),[

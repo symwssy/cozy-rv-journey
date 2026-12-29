@@ -50,6 +50,7 @@ export function navigation({canvas,camera,state,postures,story,features,actions,
       if(allowed(walker.x,nz))walker.z=nz
       phase+=dt*10
     }
+    if(place?.step&&!story.modal())place.step(walker,dt,moving,state)
     const pos=(place?.seat?.eye||(walking?walker:pose.pos)).clone()
     pos.y+=bob+(moving?Math.sin(phase)*.018:0)
     camera.position.lerp(pos,1-Math.exp(-dt*(place?.seat?5:walking?15:atBench()?12:6)))

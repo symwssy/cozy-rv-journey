@@ -383,7 +383,17 @@ export function displayHome(p,d,refs){
  const pieces=refs.shelfPieces??=new Map()
  d.slots.forEach((id,k)=>{
   if(id==null||k>=(d.build?6:3))return
-  if(!pieces.has(id))pieces.set(id,id==='牧场奶糖'?milkCandy(p):souvenir(p,Math.floor(id/6),id%6))
+  if(!pieces.has(id)){
+   if(id==='老奶瓶'){
+    const bottle=group(p)
+    pottery(bottle,'#ecf0dc',0,0,0,[[0,0],[.043,0],[.044,.105],[.025,.134],[.024,.178],[0,.178]])
+    disk(bottle,'#98543a',0,.181,0,.028,.017)
+    sheet(bottle,lettering('07','#23644d',paper,126,90),0,.064,.044,.059,.043)
+    pieces.set(id,bottle)
+   }else if(id==='羊毛靠垫'){
+    pieces.set(id,block(p,'#c48356',0,.06,0,.18,.15,.071,.032))
+   }else pieces.set(id,id==='牧场奶糖'?milkCandy(p):typeof id==='string'?souvenir(p,0,id==='旧铜铃挂件'?1:4):souvenir(p,Math.floor(id/6),id%6))
+  }
   const o=pieces.get(id)
   p.add(o)
   if(k<3)o.position.set(1.348,.908,-.43+k*.37)

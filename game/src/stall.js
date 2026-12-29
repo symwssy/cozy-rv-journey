@@ -27,6 +27,7 @@ function glass(node,name){
 const payout=bill=>bill.grade+' 级 +'+bill.total+' 旅币'
 const breakdown=bill=>'售价 '+bill.price+' + 小费 '+bill.tip
 
+import {fareNote,shortage,meet,currentDrink} from './pasture.js'
 function receipt(node,bill){
  const row=add(node,'div','stall-receipt')
  add(row,'strong','',payout(bill))
@@ -103,7 +104,7 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
   toast(served?'收摊了。这次在窗边递出 '+served+' 杯，收到 '+takings+' 旅币。':'摊子收好了，歇一会儿吧。')
  }
  function arrive(slot,invite=true){
-  const person=ticket(d,queue.map(o=>o.role),invite)
+  const person=ticket(d,queue.map(o=>d.chapter?o.role:o.key),invite)
   const {key}=person
   if(!actors.has(key))actors.set(key,visitor(person))
   const model=actors.get(key)
@@ -205,6 +206,7 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
  }
  function make(name){
   if(!valid()||closing||drag||working()||selected.phase==='handing')return
+  if(name&&shortage(d,name)){close(true);toast(shortage(d,name));return}
   if(name)brew(name)
   else brew()
  }
@@ -242,7 +244,7 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
   }
   if(more){
    const list=add(copy,'div','stall-orders')
-   for(const name of drinkNames)if(drinkCount(d,name))stockButton(list,person,name,false)
+   for(const name of drinkNames)if(currentDrink(d,name)&&drinkCount(d,name))stockButton(list,person,name,false)
    button(actions,'stall-back','返回',()=>{more=false;orders()})
    return
   }
@@ -258,17 +260,19 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
    add(line,'b','',person.name+'　')
    line.append(dialogue(person,level))
    const drink=refs.stallOrder.drink
-   const stock=drinkNames.filter(n=>drinkCount(d,n))
+   const stock=drinkNames.filter(n=>currentDrink(d,n)&&drinkCount(d,n))
    if(stock.length){
     const row=add(actions,'div','stall-orders')
     if(drink)stockButton(row,person,drink,true)
     if(stock.length>1||!drink)button(row,'stall-more',drink?'换杯':'保温箱',()=>{more=true;orders()})
    }
-   const start=button(actions,'stall-brew','开始现做',()=>make(preference))
+   const start=button(actions,'stall-brew',shortage(d,preference)?'收摊 · '+shortage(d,preference):'开始现做',()=>make(preference))
+   if(!d.chapter)button(actions,'stall-more','另做一杯',()=>make())
    if(!drink)add(start,'kbd','','E')
    button(actions,'stall-pass','下一位',()=>next(person)).title='请下一位来'
   }else if(person.phase==='served'){
    receipt(copy,person.bill)
+   if(!d.chapter)add(copy,'small','',fareNote(d))
    if(person.beat)add(copy,'strong','',person.beat)
    add(copy,'p','stall-words',dialogue(person,level))
    add(button(actions,'stall-next','招呼下一位',()=>next(person)),'kbd','','E')
@@ -419,6 +423,7 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
     else tickets()
    }else if(person.phase==='coming'){
     person.phase='ready';person.elapsed=0
+    if(person.local!=null){meet(d,person.local);save()}
     if(selected===person){
      focus(person)
      audio.playSfx('chime')
@@ -431,5 +436,5 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
    }
   }
  }
- return {open,close,update,interact,key,dragStart,dragMove,dragEnd,get active(){return active()}}
+ return {open,close,update,interact,key,dragStart,dragMove,dragEnd,get away(){return queue.map(p=>p.local)},get active(){return active()}}
 }

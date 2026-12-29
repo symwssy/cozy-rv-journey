@@ -4,6 +4,11 @@ import {hudAccess} from './firstHud'
 import {showMilestone} from './milestone'
 import {fieldbook,inscription} from './fieldbook'
 import {chapterSummary,uniquePhotos} from './postscript'
+import {sources,accounts,collectGift} from './pastureIncome.js'
+import {bellMap} from './bellMap'
+import {bellLife} from './bellLife'
+import {bellWorld} from './bellWorld'
+import {fare,fareNote,pantry,areas,parking,zones,zoneOf,unlocked,exploration,dry} from './pasture.js'
 import {newLeg,restore,requirements,progress,reward,met,periods,hydrated,quietAvailable,leaveQuietly,routeOpen,quietPass,souvenirs,seals,chapterPage,snapshot,enterChapter,bloomPots} from './progress'
 import {catalog,furnishings} from './outfit'
 import {walkingMap} from './walkingMap'
@@ -21,7 +26,7 @@ import {hiding} from './life/companion.js'
 
 const $=id=>document.getElementById(id)
 const pick=a=>a[Math.floor(Math.random()*a.length)]
-const sky={clear:'晴',rain:'雨',snow:'雪'}
+const sky={clear:'晴',rain:'雨',snow:'雪',fog:'雾'}
 export function drawPool(d){
  const pool=[],ids=[0,1,2,3,4,5]
  const unseen=ids.filter(i=>!d.found[i])
@@ -37,6 +42,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  let saved,resetting=false
  try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
  const d=restore(saved||{})
+ const endpoint=()=>d.chapter?400*d.leg:800
  const region=()=>regions[d.chapter]
  let furnish,story,village,loading,ready=false,focus=-1,near=-1,warning=false,clock=0
  const dialog=document.createElement('dialog');dialog.id='trail';document.body.append(dialog)
@@ -133,7 +139,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   kitchen.open()
  }
  function prepare(){
-  if(!loading)loading=crossing().then(v=>{village=v;furnish?.(d,v.exterior);return v}).catch(e=>{
+  if(!loading)loading=(d.chapter?crossing():bellWorld({audio,away:()=>counter.away})).then(v=>{village=v;furnish?.(d,v.exterior);return v}).catch(e=>{
    loading=null;console.error(e);toast('驿站未载入，请重新下车')
    return null
   })
@@ -142,6 +148,14 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  function arrive(revisit=false){
   s.manual=false
   if(!kitchen.active)posture("full",true)
+  if(!d.chapter){
+   s.todayKm+=800-d.km;d.km=800;d.station=d.leg=1;s.fuel=100
+   d.visit=Math.max(1,d.visit);d.pool=[0,1,2,3,4,5];d.taken=d.pool.filter(k=>d.found[k])
+   if(!revisit){d.period=1;s.weather='clear';weather()}
+   bloomPots(d);driving(false);updateHome();prepare()
+   audio.pastureBell(318);toast('湖畔草地 · 跟牧铃走向石桥，或推窗摆摊。')
+   return
+  }
   if(!revisit){s.todayKm+=400*d.leg-d.km;d.km=400*d.leg;s.fuel=d.upgrades.tires?10:0;d.station=d.leg}
   d.period=d.station===2?2:1
   d.vouchers++
@@ -162,7 +176,8 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    if(!await prepare()||!d.station||s.scene!=='rv')return
    close()
   }
-  village.spawn.set(0,1.55,16);village.yaw=0;village.pitch=-.086
+  if(!d.chapter){village.position(d);player=null}
+  else {village.spawn.set(0,1.55,16);village.yaw=0;village.pitch=-.086}
   story.visit('meadow');save()
  }
  function home(){focus=-1;if(village)village.seat=null;story.visit('rv');updateHome();save()}
@@ -171,6 +186,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  const atlas=fieldbook(context,detail,book)
  const pageAt=i=>journal(d,i,menu,sound,save)
  function depart(){
+  if(!d.chapter)return review()
   endStall()
   if(s.fuel<100)return
   if(d.station===2)return summaryIndex()<0?finish():advance()
@@ -190,7 +206,9 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   }
   snapshot(d)
   const back=mode==='return'?d.returnTrip:null
-  enterChapter(d,n)
+  village?.unboard();village=loading=null
+  enterChapter(d,n);life=makeLife()
+  if(d.station)prepare()
   s.chapter=n;s.fuel=back?.fuel??100;s.weather=back?.weather??'clear'
   s.manual=false;weather();focus=-1;village?.unboard()
   if(back){
@@ -198,7 +216,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    home();driving(!d.station&&back.drive)
    toast('回到原来的旅程 · '+region().town)
   }else if(mode==='visit'){
-   d.station=d.leg=2;d.km=800;home();arrive(true)
+   d.station=d.leg=n?2:1;d.km=800;home();arrive(true)
   }else{
    d.station=0;d.period=1;home();driving(true);toast('第'+numerals[n]+'章　'+region().name)
   }
@@ -206,6 +224,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  function advance(){
   if(!d.station||s.fuel<100)return
   if(d.returnTrip)return changeChapter(d.returnTrip.chapter,'return')
+  if(!d.chapter)return review()
   if(!routeOpen(d))return goals()
   if(d.chapter<4)return changeChapter(d.chapter+1)
   d.ending=true;d.station=2;d.period=2;d.pool=[];driving(false);outside()
@@ -223,6 +242,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    brew:null,lastDrink:null,mugDrink:null,mugMemory:false,headphoneMemory:false,succulentWatered:false,drinks:{},drinkLots:{},returnTrip:null,stars:[0,0,0,0,0],found:memories[0],
    stallBook:{},stallOrder:null,joy:false})
   for(let n=1;n<5;n++)d.archives[n]={...newLeg(),found:memories[n]}
+  village?.unboard();village=loading=null;life=makeLife()
   s.chapter=0;s.fuel=100;s.weather='clear';weather();home();driving(true)
  }
  function goals(){
@@ -231,13 +251,13 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(s.scene==='rv'&&d.station)choices.push(['从侧门下车',outside],['窗边摆摊',()=>use('stall')])
   if(hudAccess(d).decor)choices.push(['改造目录',shop])
   choices.push(['路线册',route])
-  const note=stars?'可以安心启程':n===0?'点亮一星可提前启程，走完 800 公里也能出发。':'点亮一星就能启程'
+  const note=n===0?fareNote(d)+' · 消费不扣旅费，星章单独记录':stars?'可以安心启程':'点亮一星就能启程'
   menu(region().town+' · 驿站星章',d.coins+' 旅币　·　'+note,choices,el=>{
    const box=document.createElement('div');box.className='star-card'
    requirements(d).forEach((list,i)=>{
     const row=document.createElement('section');box.append(row)
     const h=document.createElement('b')
-    h.textContent='★'.repeat(i+1)+'  '+['安心启程','熟手咖啡车','满分驻留'][i]+'　'+(stars>i?'已领':i===2?souvenirs[n]:reward(n,i)+' 旅币'+(i?' · '+seals[n]:''))
+    h.textContent='★'.repeat(i+1)+'  '+[n?'安心启程':'初识铃溪','熟手咖啡车','满分驻留'][i]+'　'+(stars>i?'已领':i===2?souvenirs[n]:reward(n,i)+' 旅币'+(i?' · '+seals[n]:''))
     row.append(h)
     for(const [ok,line] of list){
      const p=document.createElement('div');p.textContent=(ok||stars>i?'✓　':'○　')+line
@@ -251,11 +271,80 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   const choices=[]
   if(d.returnTrip)choices.push(['回到主线 · '+regions[d.returnTrip.chapter].town,()=>changeChapter(d.returnTrip.chapter,'return')])
   for(const [i,r] of regions.entries()){
-   if(routeOpen(d,i)&&i!==d.chapter&&i!==d.returnTrip?.chapter)choices.push([r.town+'　'+('★'.repeat(d.stars[i])||'已到访'),()=>changeChapter(i,'visit')])
+   if((routeOpen(d,i)||d.archives[i]?.legacyVisit)&&i!==d.chapter&&i!==d.returnTrip?.chapter)choices.push([r.town+'　'+('★'.repeat(d.stars[i])||'已到访'),()=>changeChapter(i,'visit')])
   }
   menu('沿途小镇','已启程的小镇可以免费回访。主线的泊位、里程和油量会替你留好。',choices.concat([['返回路线册',route]]))
  }
+ function review(){
+  if(!routeOpen(d))return goals()
+  menu('准备出发',fareNote(d)+'。这次旅行的试玩到这里结束，随时可以回来。',[
+   ['继续留镇',()=>{d.ranch.stayed??=d.ranch.seconds}],
+   ['确认离开 · 看回顾',()=>{
+    endStall();d.ranch.departed??=d.ranch.seconds
+    if(summaryIndex()<0)leaveQuietly(d)
+    save()
+    menu('雪线下的牧场 · 800 km',chapterSummary(d).body+'\n\n'+fareNote(d)+' · 出杯 '+d.sales+' 杯 · 探索 '+exploration(d).score+'%',[
+     ['翻开旅行手账',book],['返回铃溪镇',home]
+    ])
+   }]
+  ])
+ }
+ function stats(){
+  const {rows,score}=exploration(d),r=d.ranch
+  const summary=rows.map(([label,n,max,weight])=>label+'　'+n+' / '+max+'　·　'+weight+'%').join('\n')
+  const actions=[['风物图鉴',()=>atlas()],['回到地图',route]]
+  if(unlocked(d))actions.unshift(['老牧羊人的信',()=>menu('山上的来信','如果你还想再听一种铃声，顺着牧场后面那条路往上走。带件厚衣裳，山口风大。',[['现在去',()=>navigate(13)],['以后再去',route]])])
+  menu('探索度 · '+score+'%',summary+'\n\n'+zones.map((name,i)=>(r.visits[i]?'✓ ':'○ ')+name).join('　')+'\n'+r.awards.join(' · '),actions)
+ }
+ function move(i){
+  const [k,,,,,view,crowd]=parking[i]
+  const here=d.ranch.park===i
+  function confirm(){
+   if(s.scene!=='rv')home()
+   endStall();kitchen.leave();posture('drive',true)
+   menu('驾驶座 · '+areas[k][0],'沿外环缓坡挪车。日程、库存与旅费都会保留。',[['确认移车',()=>{
+    d.ranch.park=i;focus=-1;audio.pastureBell([318,515,734][i]);toast('已停靠 · '+areas[k][0]);save()
+   }],['留在这里',route]])
+  }
+  menu('P　'+areas[k][0],view+'　·　'+crowd,[[here?'已停靠 · 下车':'回驾驶座',here?outside:confirm],['返回地图',route]])
+ }
+ async function navigate(i){
+  close()
+  if(i>=12&&i!==14&&!unlocked(d))return
+  if(s.scene!=='meadow')await outside()
+  if(s.scene!=='meadow'||!village)return
+  focus=i;village.follow(player||village.spawn,i,d)
+  toast('沿路步行中 · WASD 接手，走近按 E')
+ }
+ function ledger(){
+  const r=accounts(d)
+  menu('旅费账本',fareNote(d)+'\n\n'+sources.map((label,i)=>label+'　'+r.income[i]+' 旅币').join('\n')+'\n\n照料在牛场、羊栏接手。工坊收乳品和普通手作。绫姨和青禾也有小事相托。津贴、礼物和消费不影响旅费。',[['返回地图',route]])
+ }
+ function localMap(){
+  const onFoot=s.scene==='meadow'
+  const choices=onFoot?[['返回房车',home]]:[['下车',outside],['窗边摆摊',()=>use('stall')]]
+  choices.push(['星章',goals],['旅行手账',book],['窗台与猫',care],['天气 · '+sky[s.weather],()=>{
+   if(s.weather==='rain')d.ranch.afterRain=true
+   s.weather={clear:'rain',rain:'fog',fog:'snow',snow:'clear'}[s.weather];d.weather=s.weather;weather();route()
+  }],['全国图',national])
+  if(d.ranch.cowDay===d.day-1&&d.ranch.giftDay!==d.day)choices.push(['门边的鲜奶 · 卓叔的便签',()=>{
+   if(collectGift(d))event('卓叔回赠一瓶鲜奶')
+   menu('“昨天多亏你了。”','一瓶鲜奶放进了冷藏格。')
+  }])
+  if(d.returnTrip)choices.push(['返回原旅程',()=>changeChapter(d.returnTrip.chapter,'return')])
+  else if(routeOpen(d))choices.unshift(['准备出发',review])
+  menu('铃溪镇','',choices,el=>bellMap(el,{data:d,player:onFoot?player:null,walk:navigate,move,stats,focus,ledger}))
+ }
+ function national(){
+  const choices=d.station?[['铃溪镇地图',route]]:[['抵达湖畔',()=>arrive()]]
+  choices.push(['重温序章',()=>{endStall();takeOff();story.visit('office')}])
+  menu('第一章 · 雪线下的牧场','城市　—　'+Math.floor(d.km)+' / 800 km　—　铃溪镇　⋯\n'+(d.station?fareNote(d):'沿着雪线向北。'),choices,el=>{
+   const art=new Image();art.src=import.meta.env.BASE_URL+region().art;el.append(art)
+  })
+  resetEntry(national)
+ }
  function route(){
+  if(!d.chapter)return d.station?localMap():national()
   const at=d.station,n=d.chapter,r=region(),done=summaryIndex()>=0
   const access=hudAccess(d),open=routeOpen(d)
   const choices=[]
@@ -302,7 +391,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
     if(at){const fill=document.createElement('small');fill.id='fill-status';el.append(fill)}
     const ima=new Image();ima.src=import.meta.env.BASE_URL+r.art;ima.style.maxHeight='125px';el.append(ima)
     const task=document.createElement('div');task.className='next-step'
-    task.textContent=advice(d);el.append(task)
+    task.textContent=(!n&&at&&!d.returnTrip?fareNote(d)+'　'+pantry(d)+'。':'')+advice(d);el.append(task)
   })
   resetEntry(route)
  }
@@ -310,17 +399,12 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(d.ending)return '沿着石板路，推开家门。'
   if(d.returnTrip)return '正在回访 · 随时可以回到主线'
   if(!d.station)return d.leg===1?'到窗边坐一会儿，按 P 拍下第一张照片。':'再见到'+region().host+'时，天就快黑了。'
-  if(d.chapter===0){
-   if(routeOpen(d))return '章末手记已收录。'+(d.station===1?'可以直接去穗仓镇，也可以再走 400 公里，黄昏时回来。':'收好行李，随时可以出发。')
-   if(quietAvailable(d))return '已经走完 800 公里，可以安静地启程。手记会自动收录，日后回访还能补领星章和津贴。'
-   return '和朵央聊聊或找到两件风物，再卖出两杯饮品，就能提前启程。只想看风景的话，走完后半程也能出发。'
-  }
   if(d.stars[d.chapter])return '★ 已点亮 · '+(d.chapter<4?'下一站 '+regions[d.chapter+1].town:'准备回家')
   return '☆  '+(requirements(d)[0].find(([ok])=>!ok)?.[1]||'安心启程')
  }
  function reflect(n){
   const texts=[
-   ['不用请假的日出','五点钟，我习惯性地伸手摸手机。屏幕上一条消息也没有。\n\n拉开窗帘的时候，雪线刚好被太阳染红。不用请假，也不用报备，我可以站在这里看天慢慢亮起来。'],
+   ['不用请假的日出','五点钟，我习惯性地伸手摸手机。工作群已经退出了。\n\n拉开窗帘的时候，雪线刚好被太阳染红。不用请假，也不用报备，我可以站在这里看天慢慢亮起来。'],
    null,
    ['风很大的海边','“今晚又通宵改第七版了。你现在在哪儿呢？”\n\n我敲下一句“其实我也挺迷茫的”，又慢慢删掉。橘色的海面一直铺到天边。'],
    ['只为了开心','以前买东西时，总要算算划不划算。刚刚站在车里，我只想了一件事。\n\n明天一睁眼，就能看到自己挑的颜色了。']
@@ -333,8 +417,12 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  function rest(p){
   if(s.isDriving||s.manual)return toast('先暂停巡航，停稳后再休息。')
   takeOff()
+  if(!d.chapter&&d.station){
+   if(d.period!==p){d.ranch.herd=0;if(d.ranch.dryAt!=null)d.ranch.dryAt=d.ranch.seconds}
+   if(s.weather==='rain')d.ranch.afterRain=true
+  }
   d.period=p
-  if(p===0){s.day++;s.weather='clear';s.todayKm=0;weather()}
+  if(p===0){s.day++;d.day=s.day;s.weather='clear';s.todayKm=0;weather()}
   s.curtainsClosed=false;$('btn-curtain').classList.remove('active')
   bloomPots(d)
   $('day-label').textContent='第 '+s.day+' 天'
@@ -344,7 +432,10 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(d.station&&p===2&&d.chapter===2)reflect(2)
  }
  function sunrise(){
-  if(d.station&&d.period===0&&d.chapter===0&&!d.ending)reflect(0)
+  if(d.station&&d.period===0&&d.chapter===0&&!d.ending&&!d.ranch.stories.dawn){
+   d.ranch.stories.dawn=true
+   event('清晨票根 · 不用请假的日出');reflect(0)
+  }
  }
  function sound(n=d.chapter){
   if(!audio.masterEnabled){toast('声音已关闭，可回车后开启');return false}
@@ -371,6 +462,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  }
  function care(){
   const choices=[['工位上的多肉',succulent],['旧粗陶马克杯',mug],['旧耳机',listen]]
+  if(!d.chapter&&d.ranch.village.reward)choices.push(['回听 · 牦牛铃',()=>audio.pastureBell([278,443,687][d.ranch.village.recording??d.ranch.village.choice])])
   if(d.cat&&s.scene==='rv')choices.unshift(['看看'+d.cat+' · 喂食与抚摸',pet])
   choices.push([d.build?'窗台三连花槽':'窗台种花',shelf.garden],['布置车厢',shelf.display])
   if(d.cat)choices.push(['梳毛',()=>{s.catHappyTimer=4;audio.playSfx('purr');event('给橘猫梳了毛')}],[d.follow?'让它留车':'带它散步',()=>{d.follow=!d.follow;care()}],['保存昵称',()=>{d.cat=$('petname').value.trim().slice(0,10)||d.cat;care()}])
@@ -412,9 +504,12 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    const page=d.pages.findIndex(p=>(p.run??1)===d.run&&(p.chapter??0)===i)
    if(page>=0)pageAt(page);else book()
  }})
+ function makeLife(){return bellLife({...context,walk:navigate,home,collect,capture,away:()=>counter.away,sit:()=>{village.sit();s.targetYaw=s.targetPitch=0}})}
+ let life=makeLife()
  function interact(i=near,id){
   if(dialog.open)return
   if(village?.seat){village.seat=null;s.targetYaw=s.targetPitch=0;return}
+  if(!d.chapter)return i>=0?life.interact(i):toast('走近路牌后按 E')
   if(id?.startsWith('point')){
    const target=Number(id.slice(5))
    if(!town.visible(target)||village.distance(target,player||village.spawn)>2.65&&target!==near)return toast('走近一点再调查')
@@ -428,14 +523,25 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(i>=0)town.interact(i)
  }
  function guide(){
+  if(!d.chapter)return localMap()
   menu(d.ending?'故乡':'步行图 · '+region().town,'选择地点走近，按 E 互动。还可走到邮差和老人身边聊天。',[['回车',home],['百物志',()=>atlas()],['旅行手账',book]],el=>walkingMap(el,{data:d,player,near,focus,go:i=>{close();go(i)},name:town.name,visible:town.visible}))
   resetEntry(guide)
  }
  function tick(dt){
   if(resetting||!d.started||s.scene==='office')return
+  if(!d.chapter&&d.station){
+   const r=d.ranch
+   if(!dialog.open){r.seconds+=dt;r.herd+=dt}
+   if(s.weather==='rain'){r.afterRain=true;r.rainPending=true}
+   if(s.weather==='clear'&&r.rainPending){
+    r.rainPending=false;r.rainbowUntil=r.seconds+28
+   }
+   if(dry(d))toast('晾架上的羊毛干了，可以去纺线了。')
+  }
   document.body.classList.toggle('selling',!!counter.active)
   $('coins-readout').textContent=d.coins
   $('stars').textContent=(d.stars[d.chapter]?'★'.repeat(d.stars[d.chapter]):'☆')+' '+region().town+(d.station?' · '+periods[d.period]:'')
+  if(!d.chapter&&d.station&&!d.returnTrip)$('stars').textContent+=' · 路费 '+d.fareEarned+'/'+fare
   if(d.station){
    const fill=$('fill-status')
    if(fill)fill.textContent=s.fuel===100?'已加满 · 可继续探索':'免费加油　'+Math.floor(s.fuel)+'%'
@@ -452,12 +558,12 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    if(d.introKm>=12)unlock()
   }else if(s.isDriving&&!dialog.open){
    const old=d.km
-   d.km=Math.min(400*d.leg,d.km+s.currentSpeedKmh*dt/19.2)
+   d.km=Math.min(endpoint(),d.km+s.currentSpeedKmh*dt/19.2)
    s.todayKm+=d.km-old
-   s.fuel=100-(d.km-400*(d.leg-1))/4*(d.upgrades.tires?.9:1)
-   if(400*d.leg-d.km<=60&&!warning){warning=true;prepare();toast('快到'+region().town+'了，路边已经能看见指示牌。')}
-   if(400*d.leg-d.km>60)warning=false
-   if(d.km>=400*d.leg)arrive()
+   s.fuel=100-(d.chapter?(d.km-400*(d.leg-1))/4:d.km/8)*(d.upgrades.tires?.9:1)
+   if(endpoint()-d.km<=60&&!warning){warning=true;prepare();toast('快到'+region().town+'了，路边已经能看见指示牌。')}
+   if(endpoint()-d.km>60)warning=false
+   if(d.km>=endpoint())arrive()
    else if(Math.floor(old/160)!==Math.floor(d.km/160)){
     const stretch=Math.floor(d.km/160)
     s.weather=d.chapter===0&&stretch===3?'snow':[1,4].includes(stretch)?'rain':'clear'
@@ -467,23 +573,42 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   clock+=dt
   if(clock>1){clock=0;save()}
   const km=Math.floor(d.km)
-  $('journey').classList.toggle('approach',d.cruise&&!d.station&&400*d.leg-d.km<=60)
-  if(d.station&&s.scene==='rv')$('btn-drive-toggle').textContent=s.fuel<100?'加油 '+Math.floor(s.fuel)+'%':d.leg===1?'准备出发':'路线册'
+  $('journey').classList.toggle('approach',d.cruise&&!d.station&&endpoint()-d.km<=60)
+  if(d.station&&s.scene==='rv')$('btn-drive-toggle').textContent=!d.chapter?(routeOpen(d)?'准备出发':'铃溪镇地图'):s.fuel<100?'加油 '+Math.floor(s.fuel)+'%':d.leg===1?'准备出发':'路线册'
   $('odometer').textContent=(d.chapter*800+km)+' km';$('fuel-readout').textContent=Math.floor(s.fuel)+'%'
   $('distance').textContent=km+' / 800 km';$('progress').value=km
   $('chapter').textContent=d.ending?'故乡':'第'+numerals[d.chapter]+'章 · '+region().name
-  $('chapter-line').textContent=d.station?'第 '+d.station+' 站　·　'+(s.fuel<100?'免费加油 '+Math.floor(s.fuel)+'%':'已加满，随时可以出发'):'前方 '+(400*d.leg-km)+' km　·　'+region().town
+  $('chapter-line').textContent=!d.chapter&&d.station?areas[parking[d.ranch.park][0]][0]+' · '+fareNote(d):d.station?'第 '+d.station+' 站　·　'+(s.fuel<100?'免费加油 '+Math.floor(s.fuel)+'%':'已加满，随时可以出发'):'前方 '+(endpoint()-km)+' km　·　'+region().town
   $('arrive').textContent=d.station?'下车探索  ›':'前往下一站  ›'
   $('arrive').classList.remove('hidden')
   $('btn-stall').hidden=!d.station
   $('btn-stall').textContent=counter.active?'照看摊位':'窗边摆摊'
   bar.hidden=s.scene!=='meadow'
-  if(!bar.hidden)bar.firstChild.textContent='步行图　·　油量 '+Math.floor(s.fuel)+'%'
+  if(!bar.hidden)bar.firstChild.textContent=!d.chapter?'铃溪镇地图 · M':'步行图　·　油量 '+Math.floor(s.fuel)+'%'
  }
- let player
+ let player,north=false
+ function bellWalk(pos,camera){
+  const r=d.ranch,marker=$('target')
+  north=camera.getWorldDirection(camera.position.clone()).z<-.73
+  let best=4.6;near=-1
+  for(let i=0;i<15;i++){
+   if(i===12||i===13&&!unlocked(d))continue
+   const dist=village.distance(i,pos,d)
+   if(i<12&&dist<4.6&&!r.visits[zoneOf[i]]){r.visits[zoneOf[i]]=true;save()}
+   if(dist<best&&(i!==14||dist<2.2)){near=i;best=dist}
+  }
+  if(near===14&&village.distance(parking[r.park][0],pos,d)<4.6)near=parking[r.park][0]
+  if(near===focus&&!village.following)focus=-1
+  const name=i=>areas[i]?.[0]||(i===14?'房车侧门':'雾铃村')
+  marker.hidden=dialog.open||near<0&&!village.seat
+  marker.classList.add('near');marker.style.left='50%';marker.style.top='72%'
+  marker.textContent=village.seat?'E　起身':near<0?'':'E　'+name(near)
+  $('task').textContent=focus>=0?name(focus)+' · '+Math.round(village.distance(focus,pos,d))+' 米　'+(village.following?'沿路步行 · WASD 接手':'M 继续导航'):pos.z< -104?'循着铃声走进山雾':'西边过桥看羊 · 东边跟奶车　/　M 地图'
+ }
  function walk(t,camera,pos){
   player=pos
   village.draw(t,pos,camera,d,focus,dialog.open)
+  if(!d.chapter)return bellWalk(pos,camera)
   let best=2.16;near=-1
   for(let i=0;i<points.length;i++){
    if(!town.visible(i))continue
@@ -562,7 +687,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   get kitchen(){return kitchen},get counter(){return counter},
   get data(){return d},get village(){return village},get parked(){return !!d.station},get selling(){return !!counter?.active},get ending(){return d.ending},get meters(){return 1000*(d.chapter*800+d.km)},get evening(){return d.period===2},get period(){return d.period},
   get intro(){return !d.cruise},get km(){return d.cruise?d.km:d.introKm},get upgrades(){return d.upgrades},
-  get nearTown(){return !d.station&&d.leg*400-d.km<=60},
+  get nearTown(){return !d.station&&endpoint()-d.km<=60},
   sunset(){if(d.station&&d.chapter===2&&d.period===2)reflect(2)},
   get watered(){return hydrated(d)},get stage(){return d.mood},get build(){return d.build},
   render(dt,t,scene){
@@ -578,6 +703,10 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   },
   panel(id){const fn={style:shop,map:route,packing:()=>atlas(),guest:care,journal:book,craft:()=>use('craft')}[id];if(fn){fn();return true}},
   weather,stamp(){
+   if(!d.chapter){
+    if(s.scene==='meadow'&&player&&d.period===0&&s.weather==='clear'&&north&&[4,8].some(i=>village.distance(i,player,d)<4.6))collect(5,'清晨向北拍下雪峰')
+    return
+   }
    if(s.scene==='meadow'&&!d.ending&&player&&village.distance(5,player)<=2.16&&left().includes(5))collect(5,points[5][2])
   }}
 }

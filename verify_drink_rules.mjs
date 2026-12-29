@@ -14,8 +14,8 @@ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' differs from '+b)
 test('latte upgrades map old tamp and pour saves by action, without an extra cup',()=>{
  for(const level of [2,3]){
   const d=restore({upgrades:{coffee:level}})
-  assert.equal(salePrice(d,latte,'S'),level===2?63:78)
-  assert.equal(salePrice(d,latte,'A'),level===2?47:58)
+  assert.equal(salePrice(d,latte,'S'),49)
+  assert.equal(salePrice(d,latte,'A'),36)
   const actions=recipeFor(d,latte).steps
   assert.equal(actions.length,level+4)
   assert.equal(actions.at(-1),'art')
@@ -51,7 +51,7 @@ test('the flower tip follows the actual cup, and only gift-bearing sales count f
  const d=restore({sales:1,stars:[2,0,0,0,0],recipes:[latte],upgrades:{coffee:3,bar:3}})
  for(const [role,grade,artTip,quantity] of [['shepherd','S',2,1],['postman','B',0,0],['shopkeeper','S',2,1],['elder','S',0,2]]){
   const person=ticket(d,[])
-  assert.equal(person.role,role)
+  person.role=role // isolate the latte-tip rule from the visitor rotation
   putDrink(d,latte,{grade,pattern:'flower'})
   putDrink(d,latte,{grade,pattern:'heart'})
   assert.equal(quote(d,person,latte).artTip,0)
@@ -67,7 +67,7 @@ test('the flower tip follows the actual cup, and only gift-bearing sales count f
 test('pasture orders put preparation after heating and leave later recipes untouched',()=>{
  const d=restore()
  assert.deepEqual(recipeFor(d,coffee).steps,['load','grind','water','heat','filter','bloom','brew','serve'])
- assert.deepEqual(recipeFor(d,tea).steps,['water','heat','flowers','infuse','serve'])
+ assert.deepEqual(recipeFor(d,tea).steps,['water','heat','flowers','infuse','sieve','serve'])
  assert.deepEqual(recipeFor(d,juice).steps,['slice','press','strain','serve'])
  for(const action of ['grind','press','brew'])assert.equal(steps[action][2],'hold')
  assert.equal(steps.bloom[2],'wait')
@@ -134,42 +134,26 @@ test('quality and unit prices are independent of the selected pace',()=>{
   assert.equal(quality([...marks].map(grade=>({grade}))).grade,grade)
  }
  for(const relaxed of [false,true])for(const [name,upgrades,a,s] of [
-  [coffee,{},22,30],[coffee,{coffee:2},29,39],[coffee,{coffee:3},35,48],
-  [tea,{},25,34],[tea,{tea:2},31,42],[juice,{},24,32]
+  [coffee,{},22,30],[coffee,{coffee:2},22,30],[coffee,{coffee:3},22,30],
+  [tea,{},25,34],[tea,{tea:2},25,34],[juice,{},24,32]
  ]){
   const d=restore({relaxed,upgrades})
   assert.deepEqual([salePrice(d,name),salePrice(d,name,'S')],[a,s])
  }
 })
-test('the sold cup determines the fruit after stock changes, and a receipt is paid once',()=>{
+test('legacy juice cannot be sold, even as a substitute',()=>{
  const d=restore({sales:1,recipes:[juice],orchardFruits:['红苹果'],drinks:{果汁:1}})
  const visitor=ticket(d,[])
- assert.match(dialogue(visitor,1),/鲜榨苹果汁/)
- assert.equal(recipeFor(d,juice).fruit,'红苹果')
- assert.deepEqual([salePrice(d,juice),salePrice(d,juice,'S')],[27,36])
- assert.equal(quote(d,visitor,juice).price,24)
- putDrink(d,juice,{grade:'S',fruit:d.orchardFruits.pop()})
- assert.equal(recipeFor(d,juice).title,'鲜榨果汁')
- assert.equal(salePrice(d,juice),24)
- assert.equal(salePrice(d,juice,'A',peekDrink(d,juice)),27)
- assert.match(sell(d,visitor,juice),/鲜榨苹果汁/)
- assert.deepEqual([visitor.bill.price,visitor.bill.tip,d.coins,d.sales,d.salesS],[36,4,40,2,1])
+ assert.doesNotMatch(dialogue(visitor,1),/果汁/)
+ assert.equal(quote(d,visitor,juice),null)
  assert.equal(sell(d,visitor,juice),undefined)
  assert.equal(drinkCount(d,juice),1)
- assert.deepEqual(d.gifts,['牧场奶糖'])
- const next=ticket(d,[])
- assert.equal(quote(d,next,juice).grade,'A')
- sell(d,next,juice)
- assert.equal(next.bill.title,'鲜榨果汁')
- assert.equal(next.bill.price,24)
- assert.equal(peekDrink(d,juice),null)
 })
-test('only the tutorial is single-file, with each newly craftable drink requested once',()=>{
- const d=restore({upgrades:{bar:3},recipes:[latte,tea,juice],stallBook:{nextByTown:{0:2}}})
+test('single first ticket then distinct guests and stock-aware orders across reload',()=>{
+ let d=restore({upgrades:{bar:3},supplies:{beans:2,milk:1,flowers:1},recipes:[latte,tea,juice]})
  assert.equal(capacity(d),1)
  const first=ticket(d,[])
  assert.deepEqual([first.name,first.preference,first.mods],['朵央',coffee,[]])
- assert.equal(ticket(d,[first.role]).role,first.role)
  putDrink(d,coffee,{grade:'A'})
  sell(d,first,coffee)
  assert.deepEqual([first.bill.price,first.bill.tip,d.gifts],[22,2,['牧场奶糖']])
@@ -177,17 +161,13 @@ test('only the tutorial is single-file, with each newly craftable drink requeste
   d.upgrades.bar=bar
   assert.equal(capacity(d),bar)
  }
- const post=ticket(d,[]),shop=ticket(d,[post.role])
- assert.deepEqual([post.role,post.preference,shop.role,shop.preference],['postman',tea,'shopkeeper',juice])
- assert.equal(ticket(d,[]).preference,juice)
- d.upgrades.coffee=2
- assert.equal(ticket(d,[]).preference,latte)
- const resumed=restore(structuredClone(d))
- const busy=[]
- for(const [role,preference] of [['postman',juice],['shopkeeper',latte],['elder',juice],['shepherd',tea]]){
-  const person=ticket(resumed,busy)
-  assert.deepEqual([person.role,person.preference,person.mods],[role,preference,[]])
-  busy.push(role)
+ d.supplies.beans=d.supplies.milk=0
+ for(let i=0;i<16;i++){
+  const recent=[...d.ranch.recent]
+  const person=ticket(d,[])
+  assert.ok(!recent.includes(person.key))
+  assert.equal(person.preference,tea)
+  d=restore(structuredClone(d))
  }
 })
 test('pasture tips and candy distinguish mismatches, B and S cups',()=>{

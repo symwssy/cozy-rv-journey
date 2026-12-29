@@ -93,6 +93,7 @@ function volume(d,run){
   if(!crafts.length&&(record?.made||summary?.made))crafts.push(record?.made||summary.made)
   if(c===0){
    if(memories.includes('不用请假的日出'))crafts.push('不用请假的日出')
+   for(const note of memories)if(/^(奶瓶签|录下雾铃村|收到旧铜铃挂件|收到了|最后一个空瓶|在铃溪镇第\d+次出杯)/.test(note))crafts.push(note)
    if(record?.fish?.length===3||memories.some(t=>t.startsWith('在水车边画下三种鱼')))crafts.push('溪边速写 · 红尾鱼、银鲫和虹鳟')
   }
   const entry={c,run,shots,crafts,summary,found,log,letter,stars:current?d.stars?.[c]||0:0,
@@ -520,8 +521,8 @@ function readBook(d,menu,chapter,start,sound,save){
     const next=button(footer,'rb-turn','下一章 ›',()=>jump(index+1))
     next.disabled=index===spreads.length-1
     const page=saved()
-    if(page&&!page.generated&&!writing.has(page)&&enabled){
-     button(footer,'rb-turn','重试 AI 配文',()=>{
+    if(page&&!writing.has(page)&&enabled){
+     button(footer,'rb-turn',page.generated?'重新配文':'重试 AI 配文',()=>{
       requestCaption(page,captionSource(current(),restorePieces(current(),page)));render()
      })
     }

@@ -55,6 +55,7 @@ export function prepareBrew(d){
 }
 
 export const toolFor={
+ warm:'brewKettle',sieve:'brewCarafe',whip:'brewPitcher',cap:'brewCup',
  load:'brewBoard',grind:'brewGrinder',water:'brewSink',heat:'brewKettle',
  filter:'brewCarafe',bloom:'brewCarafe',brew:'brewKettle',serve:'brewCup',
  flowers:'brewBoard',infuse:'brewCarafe',slice:'brewBoard',press:'brewCarafe',

@@ -232,9 +232,10 @@ function kettle(p){
  mesh(regulator,new T.TorusGeometry(.023,.002,6,36),bronze,0,.068,.077)
  const hand=group(regulator,0,.068,.079)
  block(hand,rose,0,.008,0,.004,.023,.003)
- const water=disk(pot,'#89c3d1',0,.104,0,.036,.002)
+ const water=disk(pot,ink('#89c3d1'),0,.104,0,.036,.002)
+ const pearls=repeat(14,i=>egg(pot,milk,Math.cos(i*2.4)*.029,.123,Math.sin(i*2.4)*.029,.003))
  const grains=steam(pot)
- return {pot,spout,lid,ring,regulator,hand,water,grains}
+ return {pearls,pot,spout,lid,ring,regulator,hand,water,grains}
 }
 function mill(p){
  const box=group(p,-.22,.001,-.115,'brewGrinder')
@@ -503,18 +504,19 @@ export function workbench(anchor,data){
   }
   const upgrades=data.upgrades||{}
   const espresso=recipe.steps.includes('extract'),fruity=recipe.steps.includes('slice')
-  const filter=name==='手冲咖啡',coffee=filter||espresso,tea=recipe.kind==='tea'||recipe.kind==='cold',lemon=recipe.kind==='soda'
+  const dairy=name==='牧场热牛奶',cap=name==='云顶奶盖咖啡'
+  const filter=name==='手冲咖啡'||cap,coffee=filter||espresso,tea=recipe.kind==='tea'||recipe.kind==='cold',lemon=recipe.kind==='soda'
   const direct=name===pastureLatte&&data.chapter===0&&!clean
-  const kettleNeeded=direct&&upgrades.coffee===2||recipe.steps.includes('water')&&(!fruity||q('strain')>=.94)
+  const kettleNeeded=dairy||direct&&upgrades.coffee===2||recipe.steps.includes('water')&&(!fruity||q('strain')>=.94)
   pot.regulator.visible=upgrades.coffee>=2||tea&&upgrades.tea>=2
   heater.visible=tea&&upgrades.tea>=2&&!fruity
   marks.visible=!!upgrades.scale
   jug.pot.visible=!direct
-  const hot=coffee||recipe.kind==='tea',apple=recipe.fruit==='红苹果'
-  const boiling=q('heat'),serve=q('serve'),dose=q('filter')
+  const hot=dairy||coffee||recipe.kind==='tea',apple=recipe.fruit==='红苹果'
+  const boiling=dairy?q('warm'):q('heat'),serve=q('serve'),dose=q('filter')
   const bloom=q('bloom'),brew=q('brew'),steep=q('infuse')
   const wet=interval(bloom,.117,.314),rise=interval(bloom,.18,.94)
-  const flow=filter?.1*interval(bloom,.22,.88)+.9*interval(brew,.05,.94):interval(steep,.113,.525)
+  const flow=dairy?boiling:filter?.1*interval(bloom,.22,.88)+.9*interval(brew,.05,.94):interval(steep,.113,.525)
   tone.set(recipe.tone)
   if(tea&&steep>0)tone.lerp(paleTea,1-interval(steep,.21,.985))
   const fill=recipe.kind==='latte'?.45*q('extract')+.55*q('art'):
@@ -573,7 +575,7 @@ export function workbench(anchor,data){
    f.scale.set(.63,1.38,.54)
   })
   // The arc clears the filter and the edge of the sink in both directions.
-  const water=q('water'),fetch=bell(water,.295,.705)
+  const water=dairy?1:q('water'),fetch=bell(water,.295,.705)
   const raised=bell(water,.106,.894)*(1-bell(interval(water,.19,.81),.163,.837))
   pot.pot.visible=kettleNeeded
   pot.ring.parent.visible=kettleNeeded
@@ -582,6 +584,12 @@ export function workbench(anchor,data){
   pot.pot.position.z+=.156*raised
   pot.lid.position.y=.131+bell(water,.279,.713)*.025
   pot.lid.position.x=-.116*bell(water,.279,.713)
+  pot.pearls.forEach((b,i)=>{
+   b.visible=dairy&&boiling>.62+i*.009
+   b.scale.setScalar(.0028+.001*Math.sin(time*7+i))
+  })
+  pot.lid.visible=!dairy
+  pot.water.material.color.set(dairy?'#fff0cc':'#89c3d1')
   pot.water.visible=water>.298
   pot.water.position.y=.081+.039*interval(water,.294,.697)
   pot.ring.material.emissiveIntensity=1.5*bell(boiling,.131,.79)
@@ -645,6 +653,7 @@ export function workbench(anchor,data){
   garnish.position.set(.011,.024+.086*done,.013)
   drink.visible=done>.006
   drink.material.color.copy(tone)
+  if(cap)drink.material.color.lerp(new T.Color('#fff3d4'),q('cap'))
   drink.position.y=.021+.086*done
   vapour(time,.006,.118,0,hot?done:0)
   // Join streams to the spout's transformed coordinate rather than a fixed sprite.
@@ -691,7 +700,7 @@ export function workbench(anchor,data){
   needle.rotation.z=1.94-(action==='tamp'?tamp*3.12:4.05*bell(extract,.38,.83))
   tamper.visible=action==='tamp'
   tamper.position.y=.324-.156*tamp
-  pitcher.visible=recipe.kind==='latte'&&(q('milk')>.001||action==='milk'||action==='extract')&&serve<.2
+  pitcher.visible=cap&&q('whip')>0&&serve<1||recipe.kind==='latte'&&(q('milk')>.001||action==='milk'||action==='extract')&&serve<.2
   const lifting=bell(art,.235,.76)
   gear.pitcherHandle.rotation.y=direct?-PI/2-lifting*PI/2:0
   pitcher.position.set(.161-(direct?.079:.069)*lifting,.235*bell(art),-.031+(direct?.11:.078)*lifting)

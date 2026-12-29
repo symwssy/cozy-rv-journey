@@ -4,6 +4,14 @@ import {pi,cos,sin,sides,joint,mix,ball,stroke,form,block,arc,actor,models,clamp
 const golden=0xefab47,cream=0xffefd0,braid=0x46292a,dusk=0x293242,ink=0x361f22,russet=0xbb4b2e,leather=0x8c4b2f
 // Height, complexion, hair, shirt, trousers, bib or jacket, trim, width.
 const wardrobe={
+ reed:[1.68,0xf4b886,braid,0xb67448,dusk,0x79523c,cream,1.05],
+ trail:[1.57,0xe9ab78,0x65392a,0x467d8c,0x354259,0x833c35,golden,.94],
+ baker:[1.63,0xf8b586,0x552b27,0x993c41,0x45354a,0xe8c797,cream,1.09],
+ painter:[1.71,0xd79868,0xd9d2cb,0x455462,dusk,0x654931,0xc68a4a,.97],
+ picker:[1.56,0xffc690,0x8c5032,0xd97366,dusk,0x607744,cream,.96],
+ rider:[1.78,0xd69967,0x383336,0xc6933a,0x38556a,0x405074,cream,.93],
+ dyer:[1.69,0xedb185,ink,0x6695aa,dusk,0x42456d,cream,.98],
+ knitter:[1.53,0xe6b48b,0xa9a1a2,0x90688b,dusk,0x7d4938,cream,1.06],
  shepherd:[1.61,0xfbb985,braid,0x69834c,0x41485b,0x537548,russet,.94],
  shopkeeper:[1.572,0xf3b789,0x857771,0xe3a061,0x57433c,0x334c66,0x60aaa2,1.04],
  shopkeeper2:[1.664,0xedb084,0x48312a,0x92a558,dusk,0x8e5834,0xfce4ab,.98],
@@ -270,9 +278,9 @@ function legs(root,trousers,s){
  for(let i=0;i<3;i++)stroke(shin,0xc99b6c,.0035,[[-.033,-.305,.096-i*.012],[0,-.292,.09-i*.012],[.033,-.305,.084-i*.012]])
 }
 function make(key){
- const role=key.replace(/^(elder|postman)\d$/,'$1')
+ const role=({reed:'farmer',trail:'postman',baker:'shopkeeper',painter:'elder',picker:'florist',rider:'mirror',dyer:'shopkeeper3',knitter:'elder'})[key]||key.replace(/^(elder|postman)\d$/,'$1')
  const [height,skin,hair,shirt,trousers,bib,trim,width]=wardrobe[key]
- const style={skin,hair,shirt,trousers,bib,trim,lady:['elder3','elder4','postman2','postman4','shepherd','florist'].includes(key)||role.startsWith('shopkeeper'),old:role==='elder'||role==='carpenter'}
+ const style={skin,hair,shirt,trousers,bib,trim,lady:['picker','knitter','elder3','elder4','postman2','postman4','shepherd','florist'].includes(key)||role.startsWith('shopkeeper'),old:role==='elder'||role==='carpenter'}
  const root=joint(null,0,0,0,role)
  const figure=joint(root,0,0,0,'figure')
  figure.scale.set(width,height/1.62,width)

@@ -359,6 +359,18 @@ export class CozyAudio {
   }
 
   /** Crisp cozy Web Audio micro-SFX */
+  pastureBell(hz=460,level=.075) {
+    if(!this.masterEnabled)return
+    this._ensureCtx()
+    const ctx=this.ctx,t=ctx.currentTime
+    for(const [ratio,power,decay] of [[1,1,1.6],[2.71,.45,.68],[4.23,.22,.36]]){
+      const o=ctx.createOscillator(),gain=ctx.createGain()
+      o.frequency.value=hz*ratio
+      gain.gain.setValueAtTime(level*power,t)
+      gain.gain.exponentialRampToValueAtTime(.0001,t+decay)
+      o.connect(gain).connect(this.masterGain);o.start(t);o.stop(t+decay)
+    }
+  }
   playSfx(kind) {
     if (!this.masterEnabled) return;
     this._ensureCtx();

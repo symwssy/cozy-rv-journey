@@ -67,7 +67,7 @@ function cat(sleep){
  return root
 }
 
-const hide=0xb8562a, milk=0xfff3d6, caramel=0xebaf76,shoe=0x4a3530
+const hide=0x303239, milk=0xfff3d6, caramel=0xebaf76,shoe=0x4a3530
 function cattle(cow){
  const root=joint(null,0,0,0,cow?'cow':'sheep')
  const body=joint(root,0,0,0,'body')
@@ -78,7 +78,7 @@ function cattle(cow){
  if(cow){
   const spots=(x,y,z)=>{
    const dapples=sin(z*8+y*4)+cos(y*5+z)+.5*sin(z*13-y*10)+.4*cos(12*x)
-   const wash=mix(0x7f301f,0xd86c34,.47+.34*y+.13*sin(7*z+x*2))
+   const wash=mix(0x18181f,0x414248,.47+.34*y+.13*sin(7*z+x*2))
    return mix(milk,wash,3.7*(dapples+.092*sin(35*z+27*y)-.11))
   }
   ball(body,spots,0,.928,-.051,.386,.414,.855,null,64)

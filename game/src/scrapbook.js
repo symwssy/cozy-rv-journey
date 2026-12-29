@@ -5,7 +5,10 @@ export const photoKey=(photo,photos)=>'photo:'+(photo.id||'old-'+photos.indexOf(
 const flowerNote=t=>/压了一枚|压制了|窗台上开了/.test(t)
 function craftName(note){
  if(note.startsWith('溪边速写'))return '溪边速写'
- if(note.includes('日出'))return '日出'
+ if(note.includes('日出'))return '清晨票根'
+ if(note.startsWith('奶瓶签'))return '奶瓶签'
+ const sale=note.match(/第\d+次出杯/)
+ if(sale)return sale[0]
  if(note.includes('书签'))return '压花书签'
  if(note.includes('织带'))return '织带'
  return note.split(/做了|开了|打磨了|织成/).at(-1).slice(0,16)
@@ -91,7 +94,7 @@ export function localCaption(entry,source){
  const photo=picks.find(i=>i.name==='照片')
  const lines=[]
  if(photo)lines.push('我把在'+photo.source.split(' · ').slice(1).join(' · ')+'拍的照片贴在这里。')
- if(craft)lines.push(craft.name==='织带'?(craft.source.includes('亲手')?'指尖还记得亲手编织带时，一上一下穿过的线。':'我把那条织带也夹进了手账。'):'翻到这页，我又想起了'+craft.name+'。')
+ if(craft)lines.push(craft.name==='织带'?(craft.source.includes('亲手')?'指尖还记得亲手编织带时，一上一下穿过的线。':'我把请朵央代做的织带也夹进了手账。'):'翻到这页，我又想起了'+craft.name+'。')
  if(fields.length)lines.push('看着纸上的'+fields.map(i=>i.name).join('和')+'，那天的路又慢慢清楚起来。')
  if(tape)lines.push('闭上眼睛，耳边又响起了「'+tape.name+'」。')
  return {title:r.title,body:lines.join('')+'在'+r.town+'，我好像终于舍得把脚步放慢一点了。'}

@@ -22,6 +22,7 @@ const measurements={
 // The pasture's three introductory recipes use the printed lower stop as a
 // pause, not a failed cup. Other towns keep their original instruments.
 const pastureMeters={
+ warm:{...scale('°C',12,82,[61,66],[55,71],[54,71],[45,78],4.8,'鲜奶温度'),spill:'奶皮起得太厚了'},
  load:{...measurements.load,limits:[10,24],spill:'豆子撒出来了'},
  grind:{...measurements.grind,limits:[55,106],spill:'咖啡粉太细，结块了'},
  brew:{...measurements.brew,limits:[150,290],relaxed:[195,265],spill:'分享壶溢出来了'},
@@ -49,7 +50,7 @@ function pastureMeter(action,name,relaxed){
 }
 export function instrument(action,name,s={},data={}){
  const relaxed=!!data.relaxed
- const pasture=(data.chapter??0)===0&&['手冲咖啡','花茶','果汁',pastureLatte].includes(name)
+ const pasture=(data.chapter??0)===0&&['手冲咖啡','花茶','果汁','牧场热牛奶','云顶奶盖咖啡',pastureLatte].includes(name)
  let m=action==='heat'?(book[name].kind==='tea'?teaHeat:coffeeHeat):measurements[action]
  if(pasture)m=pastureMeter(action,name,relaxed)
  if(!m)return
@@ -115,6 +116,10 @@ export function portions(action,mods=[]){
  return null
 }
 export const steps={
+ warm:['温奶','小锅加热，壶边冒出细泡时关火','toggle'],
+ sieve:['滤花','提起滤网，沥尽茶汤','tap'],
+ whip:['打发奶油','轻搅至奶油刚能挂住匙背','tap'],
+ cap:['铺奶盖','沿杯背慢慢铺开','tap'],
  load:['称豆','按住舀豆，克数到了绿区就松手','hold'],
  grind:['磨豆','按住磨豆机，研磨度到了绿区就松手','hold'],
  filter:['装粉','点一下滤杯，把咖啡粉倒入滤纸','tap'],

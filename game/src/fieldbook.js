@@ -53,15 +53,17 @@ const categories=['拾取','寻物','花种','声音','留物','旅拍']
 export function fieldbook({data:d,menu},open,book){
  return function show(n=d.chapter){
   const a=chapters(d,n),r=regions[n],found=a?.found||{}
+  const compact=d.chapter===0&&!d.returnTrip
   const count=Object.keys(found).length
   const total=regions.reduce((sum,_,j)=>sum+Object.keys(chapters(d,j)?.found||{}).length,0)
   const perk=a?.silk?['袖珍织锦','麦穗信笺','瓶中信','蝶翼压花','两次旅程的叠影明信片'][n]:count===6?'已集齐本地六件风物':'问问'+r.clerk+'，也许能找到线索。'
-  menu('归乡百物志',r.town+'　'+count+' / 6　·　'+perk,[['上一章',()=>show((n+4)%5)],['下一章',()=>show((n+1)%5)],['翻阅手账',()=>book(n)]],dialog=>{
+  menu('归乡百物志',r.town+'　'+count+' / 6　·　'+perk,[...(compact?[]:[['上一章',()=>show((n+4)%5)],['下一章',()=>show((n+1)%5)]]),['翻阅手账',()=>book(n)]],dialog=>{
    const deck=document.createElement('div');deck.className='fg-deck';dialog.append(deck)
    r.items.forEach((name,i)=>{
     const card=fieldCard(deck,n,i,found[i])
     if(found[i])card.onclick=()=>open(i,n)
    })
+   if(compact)return
    const bottom=document.createElement('div');bottom.className='fg-total';bottom.textContent='沿途收藏　'+total+' / 30';dialog.append(bottom)
    const track=document.createElement('progress');track.max=30;track.value=total;track.setAttribute('aria-label','总收集进度');bottom.prepend(track)
   })

@@ -29,7 +29,7 @@ export function chapterSummary(d){
  ][c]
  const moments=[]
  if(d.mirrorServed)moments.push('我递给那个刚辞职的年轻人一杯热饮，和他讲了一路的雪山和麦浪。')
- const made=events.findLast(byHand)??events.find(t=>/代做了|织成|打磨了/.test(t))
+ const made=events.findLast(t=>byHand(t)||/代做了|织成|打磨了/.test(t))
  if(made)moments.push('我'+made+'。')
  if(events.includes('收养了橘猫'))moments.push('棚下那只小橘猫，今天起要和我一起回家了。')
  if(d.posted)moments.push(c===4?'我给三个月前的自己寄了一张明信片。':'我在小镇的邮箱里，给下一位旅人留了一句话。')
@@ -37,7 +37,7 @@ export function chapterSummary(d){
  if(keepsake!==undefined)moments.push('这一程的'+r.items[keepsake]+'，我也好好记下了。')
  const served=events.map(t=>t.match(/我亲手做了一杯([^，]+)，从房车窗边递给([^，。]+)/)).find(Boolean)
  if(served)moments.push('我从车窗递给'+served[2]+'一杯刚做好的'+served[1]+'。')
- else if(d.met)moments.push('我在'+r.work+'见到了'+r.host+'。')
+ else if(d.met)moments.push('我在'+r.town+'认识了'+r.host+'。')
  if(shots.length)moments.push('我按下快门，把路上的风景夹进了这本手账。')
  if(c===1&&!events.some(t=>t.includes('洒了两滴')))sentences[1]='到这里，离家又近了八百公里。'
  const body=sentences[0]+moments.slice(0,2).join('')+sentences[1]
@@ -66,6 +66,11 @@ export function validCaption(result,actions,placed=[]){
  if(placed.length&&!placed.some(item=>body.includes(item.name)))return false
  // Reject an inverted transaction. The travellers only receive drinks at this window.
  if(/(递给我|卖给我|为我冲|给我做|给我端|请我喝|给我倒).{0,12}(咖啡|茶|汽水|果汁|拿铁|摩卡|饮料)/.test(body))return false
- if(/(橘猫|小猫)/.test(body)&&!actions.some(t=>/猫/.test(t)))return false
+ const prose=title+body
+ if(/(橘猫|小猫|猫咪)/.test(prose)&&!actions.some(t=>t.includes('收养了橘猫')))return false
+ for(const name of ['朵央','绫姨','卓叔','阿梨','青禾','洛桑']){
+  if(prose.includes(name)&&!actions.some(t=>t.includes(name)))return false
+ }
+ if(/织带|编织/.test(prose)&&!actions.some(ribbon)&&(!actions.some(t=>t.includes('代做'))||!/代做|代织|帮我织/.test(prose)||/亲手|我织/.test(prose)))return false
  return true
 }

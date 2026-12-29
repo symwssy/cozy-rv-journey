@@ -71,6 +71,10 @@ export function windowShelf({data:d,state:s,menu,posture,event,updateHome,audio}
    if(!record)continue
    for(const i of Object.keys(record.found).map(Number))if(!record.given.includes(i))items.push(n*6+i)
   }
+  const a=chapters(d,0)?.ranch
+  if(a?.stories.bottle)items.push('老奶瓶')
+  if(a?.village.reward)items.push('旧铜铃挂件')
+  if(a)items.push(...a.awards)
   if(d.gifts.includes('牧场奶糖'))items.push('牧场奶糖')
   const choices=items.map(code=>[(d.slots.includes(code)?'✓ ':'')+itemName(code),()=>arrange(code,display)])
   menu('布置车厢',items.length?'选一件纪念品，找个喜欢的位置。':'把旅途中的发现带回车里，就能摆在窗边。',[...choices,leave])
