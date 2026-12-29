@@ -1,3 +1,8 @@
+import {advanceTime,restDay,timeText,hour,periodsAt,late,bedtime,tend} from './daily'
+import {friends,knock,offer,sendLetters} from './friends'
+import {dailyUI} from './dailyUI'
+import {pantryView} from './pantryView'
+import {locals} from './pasture'
 import {windowMemories} from './windowMemories'
 import {windowShelf} from './windowShelf'
 import {hudAccess} from './firstHud'
@@ -13,7 +18,7 @@ import {newLeg,restore,requirements,progress,reward,met,periods,hydrated,quietAv
 import {catalog,furnishings} from './outfit'
 import {walkingMap} from './walkingMap'
 import {photoStore} from './photos'
-import {tripKey as key,clearTripStorage} from './reset'
+import {tripKey as key,clearTripStorage,isCurrentTrip} from './reset'
 import {group} from './studio'
 import {crossing} from './crossing'
 import {regions,numerals,points,icons} from './regions'
@@ -67,6 +72,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  }
  function save(){
   if(resetting||!d.started||s.scene==='office')return
+  counter?.remember()
   const stars=d.stars[0]
   const notices=progress(d)
   if(notices.length){
@@ -75,7 +81,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    audio.playSfx('chime');updateHome()
   }
   Object.assign(d,{fuel:s.fuel,day:s.day,drive:s.isDriving,out:s.scene==='meadow',weather:s.weather})
-  try{localStorage.setItem(key,JSON.stringify({...d,photos:d.photos.map(p=>p.id?{id:p.id,run:p.run,chapter:p.chapter??0,place:p.place}:p)}))}catch{toast('本机储存空间不足，暂时无法存档。')}
+  try{if(!isCurrentTrip())return;localStorage.setItem(key,JSON.stringify({...d,photos:d.photos.map(p=>p.id?{id:p.id,run:p.run,chapter:p.chapter??0,place:p.place}:p)}))}catch{toast('本机储存空间不足，暂时无法存档。')}
  }
  window.addEventListener('pagehide',save)
  // A different tab can also start a fresh journey using the reset URL.
@@ -126,11 +132,17 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  const context={rv,refs,menu,toast,audio,save,event,data:d,state:s,posture,updateHome,reflect}
  const shop=catalog(context)
  context.shop=shop
- let kitchen,counter
+ let kitchen,counter,daily,view
+ const social=friends(context)
  const endStall=()=>{if(counter?.active)counter.close()}
  function use(id){
   if(!ready)return
   f.closePanel()
+  if(!d.chapter&&d.station){
+   if(id==='cook')return daily.kitchen()
+   if(id.startsWith('store'))return daily.open(+id.slice(-1))
+   if(bedtime(d)&&!id.startsWith('stall')&&!d.brew?.active&&!d.brew?.pending)return wrapUp()
+  }
   if(id.startsWith('stall')){
    if(d.station&&!counter.active)takeOff()
    return counter.interact(id)
@@ -151,7 +163,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(!d.chapter){
    s.todayKm+=800-d.km;d.km=800;d.station=d.leg=1;s.fuel=100
    d.visit=Math.max(1,d.visit);d.pool=[0,1,2,3,4,5];d.taken=d.pool.filter(k=>d.found[k])
-   if(!revisit){d.period=1;s.weather='clear';weather()}
+   if(!revisit){d.period=0;d.daily.time=7*hour;s.weather='clear';weather()}
    bloomPots(d);driving(false);updateHome();prepare()
    audio.pastureBell(318);toast('湖畔草地 · 跟牧铃走向石桥，或推窗摆摊。')
    return
@@ -168,8 +180,9 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(revisit)route()
   else toast('已停靠'+region().town+'。可以下车逛逛，也可以推窗摆摊。')
  }
- async function outside(){
+ async function outside(resuming=false){
   if(!d.station)return
+  if(bedtime(d)&&!resuming)return wrapUp()
   endStall();kitchen.reset();takeOff()
   if(!village){
    toast('正在驶入'+region().town+'…')
@@ -281,10 +294,11 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    ['继续留镇',()=>{d.ranch.stayed??=d.ranch.seconds}],
    ['确认离开 · 看回顾',()=>{
     endStall();d.ranch.departed??=d.ranch.seconds
+    sendLetters(d)
     if(summaryIndex()<0)leaveQuietly(d)
     save()
     menu('雪线下的牧场 · 800 km',chapterSummary(d).body+'\n\n'+fareNote(d)+' · 出杯 '+d.sales+' 杯 · 探索 '+exploration(d).score+'%',[
-     ['翻开旅行手账',book],['返回铃溪镇',home]
+     ['旅途信箱',()=>social.mail(route)],['翻开旅行手账',book],['返回铃溪镇',home]
     ])
    }]
   ])
@@ -323,17 +337,20 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  function localMap(){
   const onFoot=s.scene==='meadow'
   const choices=onFoot?[['返回房车',home]]:[['下车',outside],['窗边摆摊',()=>use('stall')]]
+  choices.push(['房车日常',daily.panel],['共享库存',daily.inventory])
+  if(!onFoot&&d.ranch.invite!=null&&offer(d,d.ranch.invite))choices.push([locals[d.ranch.invite][0]+'在敲窗',()=>social.invitation(d.ranch.invite,route)])
   choices.push(['星章',goals],['旅行手账',book],['窗台与猫',care],['天气 · '+sky[s.weather],()=>{
    if(s.weather==='rain')d.ranch.afterRain=true
    s.weather={clear:'rain',rain:'fog',fog:'snow',snow:'clear'}[s.weather];d.weather=s.weather;weather();route()
   }],['全国图',national])
-  if(d.ranch.cowDay===d.day-1&&d.ranch.giftDay!==d.day)choices.push(['门边的鲜奶 · 卓叔的便签',()=>{
+  if(!late(d)&&d.ranch.cowDay===d.day-1&&d.ranch.giftDay!==d.day)choices.push(['门边的鲜奶 · 卓叔的便签',()=>{
    if(collectGift(d))event('卓叔回赠一瓶鲜奶')
    menu('“昨天多亏你了。”','一瓶鲜奶放进了冷藏格。')
   }])
   if(d.returnTrip)choices.push(['返回原旅程',()=>changeChapter(d.returnTrip.chapter,'return')])
   else if(routeOpen(d))choices.unshift(['准备出发',review])
   menu('铃溪镇','',choices,el=>bellMap(el,{data:d,player:onFoot?player:null,walk:navigate,move,stats,focus,ledger}))
+  resetEntry(route)
  }
  function national(){
   const choices=d.station?[['铃溪镇地图',route]]:[['抵达湖畔',()=>arrive()]]
@@ -344,7 +361,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   resetEntry(national)
  }
  function route(){
-  if(!d.chapter)return d.station?localMap():national()
+  if(!d.chapter)return bedtime(d)?wrapUp():d.station?localMap():national()
   const at=d.station,n=d.chapter,r=region(),done=summaryIndex()>=0
   const access=hudAccess(d),open=routeOpen(d)
   const choices=[]
@@ -414,15 +431,39 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   event(title)
   menu(title,body,n===2?[['拍下海面 · 我在海边，风很大',()=>{capture();event('我给前同事回了一张海边的照片')}]]:[])
  }
- function rest(p){
+ function sleepOptions(){
+  const a=d.daily
+  if(d.chapter||!d.station)return
+  $('sleep-title').textContent='第 '+d.day+' 天 · '+timeText(d)
+  $('sleep-summary').textContent=a.time<20*hour?'小憩只跳到今天稍晚。20 点起可以过夜。':'今晚的事可以明天再做。睡到几点？'
+  for(const b of document.querySelectorAll('[data-period]'))b.hidden=periodsAt[b.dataset.period]*hour<=a.time
+  $('btn-wake-up').hidden=$('btn-alarm').hidden=a.time<20*hour
+  $('btn-wake-up').textContent='睡到明早 07:00'
+ }
+ let promptedNight
+ function wrapUp(){
+  promptedNight=d.day
+  const actions=[['直接回床',daily.closer]]
+  if(s.scene!=='rv')actions.push(['沿路走回房车',()=>navigate(14)],['直接回房车',home])
+  else if(d.ranch.orders?.length)actions.push(['处理已接订单',()=>use('stall')])
+  else if(d.brew?.active||d.brew?.pending)actions.push(['完成手中饮品',()=>use('brewBoard')])
+  if(routeOpen(d))actions.push(['准备出发',review])
+  menu('凌晨一点 · 该休息了','工序和已经接下的订单会保留。睡一觉再继续吧。',actions)
+ }
+ function rest(p,alarm=7){
   if(s.isDriving||s.manual)return toast('先暂停巡航，停稳后再休息。')
   takeOff()
   if(!d.chapter&&d.station){
-   if(d.period!==p){d.ranch.herd=0;if(d.ranch.dryAt!=null)d.ranch.dryAt=d.ranch.seconds}
+   if(!restDay(d,p,alarm))return toast('只能小憩到今天更晚的时间，20 点起可过夜。')
+   if(!p){s.day=d.day;s.weather='clear';s.todayKm=0;weather();delete d.ranch.invite}
+   else {d.ranch.herd=0;if(d.ranch.dryAt!=null)d.ranch.dryAt=d.ranch.seconds}
    if(s.weather==='rain')d.ranch.afterRain=true
   }
-  d.period=p
-  if(p===0){s.day++;d.day=s.day;s.weather='clear';s.todayKm=0;weather()}
+  else {
+   if(!d.chapter)return toast('到铃溪镇驻车后再休息吧。')
+   d.period=p
+   if(p===0){s.day++;d.day=s.day;s.weather='clear';s.todayKm=0;weather()}
+  }
   s.curtainsClosed=false;$('btn-curtain').classList.remove('active')
   bloomPots(d)
   $('day-label').textContent='第 '+s.day+' 天'
@@ -447,12 +488,12 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(!d.cat||s.scene!=='rv')return
   const shy=hiding(d)
   posture(shy?'kittenBed':'kitten',true)
-  const feed=d.petFed===s.day
+  const feed=d.petFed===s.day,orange=d.pets.find(p=>p.id==='orange')
   const choices=[['挠挠下巴',()=>{
-   s.catHappyTimer=3;audio.playSfx('purr');event('橘猫把下巴搁在了我的手心。')
+   tend(d,orange,'pet');s.catHappyTimer=3;audio.playSfx('purr');event('橘猫把下巴搁在了我的手心。')
   }]]
   if(!feed)choices.unshift(['添一小碗猫粮',()=>{
-   d.petFed=s.day
+   tend(d,orange,'fed');d.petFed=s.day
    posture('kittenFloor',true);s.catHappyTimer=5.1;audio.playSfx('purr')
    event('橘猫吃完饭，走过来蹭了蹭我的裤脚。')
    toast('它吃得很慢，最后一粒也没剩下。')
@@ -465,7 +506,9 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(!d.chapter&&d.ranch.village.reward)choices.push(['回听 · 牦牛铃',()=>audio.pastureBell([278,443,687][d.ranch.village.recording??d.ranch.village.choice])])
   if(d.cat&&s.scene==='rv')choices.unshift(['看看'+d.cat+' · 喂食与抚摸',pet])
   choices.push([d.build?'窗台三连花槽':'窗台种花',shelf.garden],['布置车厢',shelf.display])
-  if(d.cat)choices.push(['梳毛',()=>{s.catHappyTimer=4;audio.playSfx('purr');event('给橘猫梳了毛')}],[d.follow?'让它留车':'带它散步',()=>{d.follow=!d.follow;care()}],['保存昵称',()=>{d.cat=$('petname').value.trim().slice(0,10)||d.cat;care()}])
+  choices.push(['旅途伙伴',daily.pets])
+  const orange=d.pets.find(p=>p.id==='orange')
+  if(d.cat)choices.push(['梳毛',()=>{tend(d,orange,'brushed');s.catHappyTimer=4;audio.playSfx('purr');event('给橘猫梳了毛')}],[d.follow?'让它留车':'带它散步',()=>{tend(d,orange,'follow');care()}],['保存昵称',()=>{d.cat=$('petname').value.trim().slice(0,10)||d.cat;orange.name=d.cat;care()}])
   if(d.bookmark)choices.push(['把书签挂在窗边',()=>{d.hanging=true;updateHome()}])
   regions.forEach((r,i)=>{
    if((i===d.chapter?d:d.archives[i])?.found[3])choices.push(['回听 · '+r.items[3],()=>sound(i)])
@@ -509,6 +552,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  function interact(i=near,id){
   if(dialog.open)return
   if(village?.seat){village.seat=null;s.targetYaw=s.targetPitch=0;return}
+  if(bedtime(d))return wrapUp()
   if(!d.chapter)return i>=0?life.interact(i):toast('走近路牌后按 E')
   if(id?.startsWith('point')){
    const target=Number(id.slice(5))
@@ -523,7 +567,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(i>=0)town.interact(i)
  }
  function guide(){
-  if(!d.chapter)return localMap()
+  if(!d.chapter)return route()
   menu(d.ending?'故乡':'步行图 · '+region().town,'选择地点走近，按 E 互动。还可走到邮差和老人身边聊天。',[['回车',home],['百物志',()=>atlas()],['旅行手账',book]],el=>walkingMap(el,{data:d,player,near,focus,go:i=>{close();go(i)},name:town.name,visible:town.visible}))
   resetEntry(guide)
  }
@@ -531,7 +575,27 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if(resetting||!d.started||s.scene==='office')return
   if(!d.chapter&&d.station){
    const r=d.ranch
-   if(!dialog.open){r.seconds+=dt;r.herd+=dt}
+   const idle=!dialog.open&&!f.activePanel&&!kitchen.active&&s.camMode!=='sleep'&&$('polaroid-preview').classList.contains('hidden')
+   if(idle&&!bedtime(d)){
+    r.seconds+=dt
+    const old=d.period
+    const notices=advanceTime(d,dt,s.lampOn||s.fairyOn||s.moonOn)
+    if(d.period===old)r.herd+=dt
+    if(notices.length){
+     toast(notices.join('　'))
+     if(notices.some(note=>note.includes('咕噜')))audio.playSfx('stomach')
+     else audio.pastureBell(225)
+     save()
+    }
+    if(!d.daily.power){s.lampOn=false;if(refs.fairyLights)refs.fairyLights.visible=false}
+    else if(refs.fairyLights)refs.fairyLights.visible=s.fairyOn
+    if(s.scene==='rv'&&!counter.active&&!s.zenMode&&r.seconds>5){
+     const i=knock(d)
+     if(i!=null){audio.playSfx('clack');toast(locals[i][0]+'在敲窗。打开地图听听看。');save()}
+    }
+   }
+   if(idle&&bedtime(d)&&!counter.active&&promptedNight!==d.day)wrapUp()
+   $('day-label').textContent='第 '+d.day+' 天 · '+timeText(d)
    if(s.weather==='rain'){r.afterRain=true;r.rainPending=true}
    if(s.weather==='clear'&&r.rainPending){
     r.rainPending=false;r.rainbowUntil=r.seconds+28
@@ -560,6 +624,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    const old=d.km
    d.km=Math.min(endpoint(),d.km+s.currentSpeedKmh*dt/19.2)
    s.todayKm+=d.km-old
+   if(!d.chapter)d.daily.power=Math.min(100,d.daily.power+(d.km-old)*.12)
    s.fuel=100-(d.chapter?(d.km-400*(d.leg-1))/4:d.km/8)*(d.upgrades.tires?.9:1)
    if(endpoint()-d.km<=60&&!warning){warning=true;prepare();toast('快到'+region().town+'了，路边已经能看见指示牌。')}
    if(endpoint()-d.km>60)warning=false
@@ -584,6 +649,8 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   $('btn-stall').hidden=!d.station
   $('btn-stall').textContent=counter.active?'照看摊位':'窗边摆摊'
   bar.hidden=s.scene!=='meadow'
+  $('daily-panel').hidden=!!d.chapter||!d.station
+  $('daily-panel').textContent=d.ranch.invite!=null&&offer(d,d.ranch.invite)?locals[d.ranch.invite][0]+'在敲窗':'房车日常'
   if(!bar.hidden)bar.firstChild.textContent=!d.chapter?'铃溪镇地图 · M':'步行图　·　油量 '+Math.floor(s.fuel)+'%'
  }
  let player,north=false
@@ -603,7 +670,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   marker.hidden=dialog.open||near<0&&!village.seat
   marker.classList.add('near');marker.style.left='50%';marker.style.top='72%'
   marker.textContent=village.seat?'E　起身':near<0?'':'E　'+name(near)
-  $('task').textContent=focus>=0?name(focus)+' · '+Math.round(village.distance(focus,pos,d))+' 米　'+(village.following?'沿路步行 · WASD 接手':'M 继续导航'):pos.z< -104?'循着铃声走进山雾':'西边过桥看羊 · 东边跟奶车　/　M 地图'
+  $('task').textContent=focus>=0?name(focus)+' · '+Math.round(village.distance(focus,pos,d))+' 米　'+(village.following?'沿路步行 · WASD 接手':'M 继续导航'):bedtime(d)?'凌晨一点 · M 选回程或直接回床':pos.z< -104?'循着铃声走进山雾':'西边过桥看羊 · 东边跟奶车　/　M 地图'
  }
  function walk(t,camera,pos){
   player=pos
@@ -633,6 +700,9 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   if([d,...Object.values(d.archives)].some(a=>a?.found?.[3]))audio.unlockStation('tape_folk')
   furnish=furnishings(rv,refs)
   $('stars').onclick=goals
+  view=pantryView(rv)
+  daily=dailyUI({...context,view,home,dialog,shelf,use})
+  $('daily-panel').onclick=()=>bedtime(d)?wrapUp():daily.panel()
   kitchen=drinks(context)
   counter=stall({...context,brew:name=>kitchen.open(name),leaveKitchen:()=>kitchen.leave()})
   ready=true
@@ -648,13 +718,14 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   s.isDriving=!d.station&&d.drive
   s.scene='rv';sync();updateHome()
   if(d.station)await prepare()
-  if(d.out&&d.station&&village)await outside();else home()
+  if(d.out&&d.station&&village)await outside(true);else home()
  }
  function photo(url){
   if(resetting)return
   const id=crypto.randomUUID?.()||Date.now()+'-'+Math.random()
   const record={url,id,run:d.run,chapter:d.chapter,place:s.scene==='meadow'?region().town:region().name}
   d.photos.push(record)
+  if(!isCurrentTrip())return
   photoStore(id,url).then(()=>{delete record.url}).catch(()=>toast('照片未能写入相册，请检查本机储存空间'))
   event('在'+(s.scene==='meadow'?region().town:'车窗边')+'拍了照片')
   $('journal-count').textContent=uniquePhotos(d.photos).length;save()
@@ -683,7 +754,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   menu('驶离城市 · 已解锁自动驾驶','我把手从方向盘上松开了。雪线那边，天蓝得像刚洗过一样。\n\n房车会自己沿公路向前开。纸箱里的三件旧物已经安放在窗边，按 Tab 可回驾驶座。',[['到窗边坐坐',()=>posture('sit',true)],['在车里走走',()=>posture('full',true)]])
  }
  return {init,route,rest,shop,goals,manual,care,succulent,mug,listen,takeOff,walk,tick,photo,interact,atlas,book,save,event,home,outside,guide,dialog,use,endStall,
-  sunrise,pet,garden:shelf.garden,
+  sunrise,pet,sleepOptions,garden:shelf.garden,
   get kitchen(){return kitchen},get counter(){return counter},
   get data(){return d},get village(){return village},get parked(){return !!d.station},get selling(){return !!counter?.active},get ending(){return d.ending},get meters(){return 1000*(d.chapter*800+d.km)},get evening(){return d.period===2},get period(){return d.period},
   get intro(){return !d.cruise},get km(){return d.cruise?d.km:d.introKm},get upgrades(){return d.upgrades},
@@ -693,8 +764,12 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   render(dt,t,scene){
    if(d.station)village?.board(scene,d,t)
    else village?.unboard()
+   const inspecting=dialog.open&&dialog.dataset.keepsake
+   view.update(!d.chapter&&d.station&&!kitchen.active,inspecting?.startsWith?.('store')?+inspecting.slice(-1):-1)
+   if(s.camMode.startsWith('store')&&!inspecting)posture('full',true)
    refs.animateDecor?.(t,d,s.weather)
-   kitchen.update(dt,t);counter.update(dt,t)
+   kitchen.update(dt,t)
+   if(!dialog.open&&!f.activePanel&&!document.hidden&&$('polaroid-preview').classList.contains('hidden'))counter.update(dt,t)
   },
   begin(){
    if(!d.started){d.started=true;event('带上旧杯、多肉和耳机离开了写字楼')}

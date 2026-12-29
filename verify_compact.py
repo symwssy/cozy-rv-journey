@@ -24,7 +24,7 @@ def hit_green():
 def test_arrival():
     for km in [399,799]:
         goto('rv',station=0,drive=True,cruise=True,km=km,coins=1)
-        page.wait_for_function("k=>JSON.parse(localStorage.getItem('slow-road.alpine.v1')).km>=k",arg=km+1)
+        page.wait_for_function("k=>JSON.parse(localStorage.getItem('slow-road.alpine.v2')).km>=k",arg=km+1)
         d=state()
         assert d['station']==int(km==799) and d['coins']==1 and d['fareEarned']==0
         assert not page.locator('dialog[open]').count()
@@ -179,7 +179,7 @@ def test_seasons():
     navigate('牧铃广场')
     shot('compact-night')
     press('e');choose('听整点')
-    page.wait_for_function("JSON.parse(localStorage.getItem('slow-road.alpine.v1')).ranch.special.clock")
+    page.wait_for_function("JSON.parse(localStorage.getItem('slow-road.alpine.v2')).ranch.special.clock")
     found={str(i):'镇上' for i in range(6)}
     ranch=dict(version=2,park=2,visits=found,people={str(i):{} for i in range(6)},
         work=dict(milk=True,cream=True,spin=True,shear=True,drink=True),

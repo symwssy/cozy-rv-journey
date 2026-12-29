@@ -56,7 +56,7 @@ def menu(relaxed):
 def wait_step(name, action):
     # Read only persisted progress. All changes come from real controls.
     page.wait_for_function("""([name, action]) => {
-        const brew = JSON.parse(localStorage.getItem('slow-road.alpine.v1')).brew
+        const brew = JSON.parse(localStorage.getItem('slow-road.alpine.v2')).brew
         const stage = brew.stages[name]
         return !brew.spill && stage?.actions[stage.step] === action
     }""", arg=[name, action])

@@ -30,7 +30,7 @@ def fresh():
             route.abort()
         page.route('**/*',local)
         page.goto('http://127.0.0.1:5173/fixture')
-        page.evaluate("s=>localStorage.setItem('slow-road.alpine.v1',JSON.stringify(s))",seed)
+        page.evaluate("s=>localStorage.setItem('slow-road.alpine.v2',JSON.stringify({saveVersion:2,generation:'fixture',...s}))",seed)
         page.goto('http://127.0.0.1:5173/')
         page.wait_for_selector('#loading-screen.fade-out',state='attached',timeout=45000)
         page.wait_for_selector('body[data-scene=rv]')

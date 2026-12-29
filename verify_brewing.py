@@ -24,7 +24,7 @@ def window_order():
   assert not page.locator('dialog[open]').count()
  def wait_step(action):
   page.wait_for_function("""action=>{
-   const b=JSON.parse(localStorage.getItem('slow-road.alpine.v1')).brew
+   const b=JSON.parse(localStorage.getItem('slow-road.alpine.v2')).brew
    const s=b.stages['果汁']
    return !b.spill&&s?.actions[s.step]===action
   }""",arg=action)

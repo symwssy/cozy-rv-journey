@@ -1,3 +1,5 @@
+import {offer} from './friends.js'
+import {late} from './daily.js'
 import * as T from 'three'
 import {PI,V,group,block,egg,disk,pool,sheet,lettering,ink,batch} from './studio'
 import {buildCoach} from './willow'
@@ -69,7 +71,8 @@ export async function bellWorld({audio,away}){
   person.gone=gone;return person
  })
  const guests=['painter','trail','picker','knitter'].map(look=>actor(createPerson(look)))
- const dog=actor(sheepdog()),cat=actor(createAnimal('cat'))
+ const dog=actor(sheepdog()),cat=actor(createAnimal('cat')),second=actor(createAnimal('cat'),.86)
+ const tracks=[V(),V()]
  const sheep=Array.from({length:14},(_,i)=>actor(createAnimal('sheep'),i===8?.71:1.08))
  const tie=block(sheep[0].root.getObjectByName('collar'),ink('#bd7946'),0,0,0,.39,.099,.22,.035)
  egg(sheep[10].root,'#b34a39',0,.868,0,.11,.029,.15)
@@ -108,6 +111,11 @@ export async function bellWorld({audio,away}){
   rainbow.add(new T.Mesh(new T.RingGeometry(radius,radius+.39,90,1,0,PI),
    new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,side:T.DoubleSide,fog:false})))
  }
+ const steps=group(town)
+ for(let k=0;k<3;k++)block(steps,'#a36c46',0,.091+k*.18,-k*.29,1.44,.158,1.6-k*.58,.025)
+ const notches=group(town,79.86,0,34.26)
+ for(const y of [.72,.97])block(notches,'#ffdf87',0,y,0,.24,.035,.052)
+ const patch=block(town,'#ae6537',-69,deck(-69,-64)+.58,-64,1.26,.22,.66,.09)
  const marker=group(town)
  disk(marker,'#f2a437',0,0,0,.02,.62,.36,6)
  sheet(marker,lettering('目的地','#2a574c','#fff7de'),0,.64,0,1.67,.51)
@@ -146,6 +154,7 @@ export async function bellWorld({audio,away}){
    l.position.set(x,deck(x,z)+2.45,z)
    l.intensity=dusk?Math.min(15,Math.max(0,38-distance(x,z))):0
   })
+  notches.visible=!!r.people[2]?.shared;patch.visible=!!r.people[4]?.shared
   env.yarn.visible=!!r.stories.rack
   env.rack.position.z=r.stories.rack?-66.7:-65
   env.poles.forEach(p=>{
@@ -153,11 +162,15 @@ export async function bellWorld({audio,away}){
    p.rotation.y=Math.atan2(px-p.position.x,pz-p.position.z)
   })
   const busy=away()
+  const visit=!camera&&!busy.length&&r.invite!=null&&offer(d,r.invite)?r.invite:-1
   const [,parkX,parkZ]=parking[r.park]
+  steps.visible=visit>=0
+  steps.position.set(parkX+.1,deck(parkX,parkZ),parkZ-2.87)
+  steps.rotation.y=PI
   gift.visible=!!camera&&r.cowDay===d.day-1&&r.giftDay!==d.day
   gift.position.set(parkX-1.3,deck(parkX-1.3,parkZ-2),parkZ-2)
-  const exchange=d.period===0&&!wet&&!busy.includes(2)&&!busy.includes(3)
-  const wool=d.period===1&&!busy.includes(0)&&!busy.includes(4)
+  const exchange=visit!==2&&visit!==3&&d.period===0&&!wet&&!busy.includes(2)&&!busy.includes(3)
+  const wool=visit!==0&&visit!==4&&d.period===1&&!busy.includes(0)&&!busy.includes(4)
   can.visible=exchange
   ball.visible=wool
   const courier=along([[79,36],[64,26],[46,13]],Math.max(0,Math.min(a-3,76-a))*1.32)
@@ -181,14 +194,19 @@ export async function bellWorld({audio,away}){
     moving=a<4||a>10&&a<14;yaw=a<10?-PI/2:PI/2
    }
    if(d.period===2&&i===5){x=-79+Math.sin(a*.36)*2;z=-36+Math.cos(a*.36)*2;yaw=a*.36+PI/2;moving=true}
+   if(i===visit){
+    const left=Math.max(0,3-(r.seconds-(r.knockedAt??r.seconds)))
+    x=parkX+.1;z=parkZ-2.32-left*1.4;moving=left>.05;yaw=0
+   }
    m.root.visible=!busy.includes(i)
    m.gone.visible=!m.root.visible
    m.gone.position.set(x,deck(x,z)+1.12,z)
    if(!m.root.visible)return
-   const near=distance(x,z)<5
+   const near=distance(x,z)<5&&!moving
    if(!near)m.pause=t+(i===0?.62:.26)
    const talk=near&&t>=(m.pause||0)
    place(m,x,z,talk?Math.atan2(px-x,pz-z):yaw,talk?(talking?'talk':'idle'):moving?'walk':'work',t,dt)
+   if(i===visit)m.root.position.y=steps.position.y+.53*Math.min(1,Math.max(0,(z-parkZ+3.77)/1.12))
   })
   guests.forEach((m,j)=>{
    const q=a*.14+j*1.54
@@ -224,15 +242,28 @@ export async function bellWorld({audio,away}){
    }
   })
   const [dx,dz,dy]=along(trail,(phase+(mist?6:2))%cycle)
-  const rest=seated&&camera&&d.period===1&&!wet
-  if(rest||dogPos.z>38&&camera&&distance(-60,60)<10){
+  const whistled=camera&&r.seconds-r.whistleAt<6&&d.period===1&&!wet
+  const rest=!late(d)&&seated&&camera&&d.period===1&&!wet
+  if(whistled){
+   if(distance(dogPos.x,dogPos.z)>15)dogPos.set(px-8,0,pz-4)
+   approach(dog,dogPos,px-.75,pz-1.9,4.5,t,dt)
+  }else if(rest||dogPos.z>38&&camera&&distance(-60,60)<10){
    if(dogPos.z<30)dogPos.set(-65,0,42)
    approach(dog,dogPos,rest?-59.5:-66,rest?56.9:34,4.5,t,dt,rest)
   }else{
    place(dog,dx+1,dz,dy,'walk',t,dt)
   }
-  cat.root.visible=d.cat?!!camera&&d.follow:wet||r.afterRain||r.stories.cat==='stay'
-  place(cat,d.cat?px-.78:-81,d.cat?pz+1:31,.8,d.cat?'walk':'idle',t,dt)
+  const pets=[d.pets.find(p=>p.id==='orange'),d.pets.find(p=>p.id!=='orange')]
+  for(const [i,m] of [cat,second].entries()){
+   const pet=pets[i]
+   m.root.visible=pet?!!camera&&pet.follow:!i&&(wet||r.afterRain||r.stories.cat==='stay')
+   if(!m.root.visible)continue
+   if(!pet){place(m,-81,31,.8,'idle',t,dt);continue}
+   const p=tracks[i]
+   if(distance(p.x,p.z)>12)p.set(px+(i?1:-1),0,pz+1)
+   if(distance(p.x,p.z)>1.75)approach(m,p,px+(i?.56:-.56),pz+.68,3.8,t,dt)
+   else place(m,p.x,p.z,Math.atan2(px-p.x,pz-p.z),'idle',t,dt)
+  }
   cows.forEach((m,j)=>{
    const q=a*.19-j*.22
    let x=46+j*1.72+Math.sin(q)*2,z=-48+Math.cos(q)*3+j%3*2

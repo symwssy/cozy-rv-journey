@@ -377,7 +377,15 @@ export class CozyAudio {
     const now = this.ctx.currentTime;
     const out = this.masterGain;
 
-    if (kind === 'pour' || kind === 'pack') {
+    if(kind==='stomach'){
+      const tone=this.ctx.createOscillator(),gain=this.ctx.createGain()
+      tone.frequency.setValueAtTime(96,now)
+      tone.frequency.exponentialRampToValueAtTime(47,now+.44)
+      gain.gain.setValueAtTime(.0001,now)
+      gain.gain.linearRampToValueAtTime(.076,now+.12)
+      gain.gain.exponentialRampToValueAtTime(.0001,now+.61)
+      tone.connect(gain).connect(out);tone.start(now);tone.stop(now+.65)
+    } else if (kind === 'pour' || kind === 'pack') {
       this._sample(kind, out);
     } else if (kind === 'clack') {
       // Crisp wooden Tetris storage placement clack!

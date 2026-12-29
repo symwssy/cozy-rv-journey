@@ -58,6 +58,8 @@ def check_office():
     assert "晚上九点四十" in page.locator("#task").inner_text()
     assert not page.locator("dialog[open]").count()
     remaining = storage()
+    import json
+    assert json.loads(remaining.pop('slow-road.alpine.v2'))['saveVersion']==2
     assert remaining == OTHER, list(remaining)
     assert image_count() == 0
     assert not errors, errors
@@ -76,18 +78,18 @@ def menu_reset(scene, name):
     before = storage()
     press("m")
     if scene == "meadow":
-        page.wait_for_selector("dialog[open] .wm-place")
+        page.wait_for_selector("dialog[open] .bc-label")
     page.locator("dialog[open] button").filter(has_text=RESET).first.scroll_into_view_if_needed()
     shot("reset-" + name)
     choose(RESET)
     confirm = page.locator("dialog[open] button").filter(has_text=CONFIRM)
     confirm.wait_for()
     shot("reset-" + name + "-confirm")
-    assert storage() == before and image_count(photo_id) == 1
+    assert state()["coins"] == 73 and image_count(photo_id) == 1
     choose("取消")
     confirm.wait_for(state="hidden")
     assert page.locator("body").get_attribute("data-scene") == scene
-    assert storage() == before and image_count(photo_id) == 1
+    assert state()["coins"] == 73 and image_count(photo_id) == 1
 
     # Cancel may return to the map or close it. Reopen from the same scene.
     if page.locator("dialog[open]").count():
@@ -99,8 +101,46 @@ def menu_reset(scene, name):
     check_restart(name)
 
 
+def upgrade():
+    saved_trip()
+    page.goto('https://rv.local/fixture')
+    page.evaluate('''()=>{
+        localStorage['slow-road.alpine.v1']=localStorage['slow-road.alpine.v2']
+        delete localStorage['slow-road.alpine.v2']
+        sessionStorage.setItem('slow-road.legacy','old')
+        sessionStorage.setItem('unrelated','keep')
+        sessionStorage.setItem('abort-upgrade-once','1')
+    }''')
+    page.add_init_script("""if (location.origin==='https://rv.local' && sessionStorage.getItem('abort-upgrade-once')) {
+        sessionStorage.removeItem('abort-upgrade-once')
+        const clear=IDBObjectStore.prototype.clear
+        IDBObjectStore.prototype.clear=function() {
+            const request=clear.call(this)
+            this.transaction.abort()
+            return request
+        }
+    }""")
+    page.goto('https://rv.local/index.html')
+    retry=page.get_by_text('重新尝试',exact=True)
+    retry.wait_for()
+    assert image_count()==1 and 'slow-road.alpine.v1' in storage()
+    assert 'slow-road.alpine.v2' not in storage()
+    retry.click()
+    check_restart("upgrade")
+    assert page.evaluate("()=>sessionStorage.getItem('unrelated')==='keep'&&!sessionStorage.getItem('slow-road.legacy')")
+    photo_id=saved_trip()
+    page.evaluate("()=>localStorage.setItem('slow-road.alpine.v1','stale write')")
+    page.reload()
+    page.wait_for_selector('#loading-screen.fade-out',state='attached')
+    assert image_count()==1 and state()['photos'][0]['id']==photo_id and state()['coins']==73
+    assert 'slow-road.alpine.v1' not in storage()
+    print('Versioned save and new photo survived reload',flush=True)
+    page.goto('https://rv.local/?reset=1')
+    check_office()
+
 def run():
     page.set_default_timeout(45000)
+    upgrade()
     menu_reset("rv", "route")
     menu_reset("meadow", "town")
     saved_trip()

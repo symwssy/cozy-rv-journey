@@ -9,7 +9,7 @@ def load():
  page.wait_for_selector('#loading-screen.fade-out',state='attached')
  frames(4)
 def until(km):
- page.wait_for_function("x=>(JSON.parse(localStorage.getItem('slow-road.alpine.v1')).introKm||0)>=x",arg=km,timeout=160000)
+ page.wait_for_function("x=>(JSON.parse(localStorage.getItem('slow-road.alpine.v2')).introKm||0)>=x",arg=km,timeout=160000)
 def drive():
  goto('rv',cruise=False)
  page.wait_for_selector('#drive-panel')
@@ -72,14 +72,14 @@ def snowfall():
  # The second leg crosses the high pass. No menu or weather override.
  goto('rv',km=478,leg=2,drive=True,fuel=80)
  g.camera('sit')
- page.wait_for_function("JSON.parse(localStorage.getItem('slow-road.alpine.v1')).weather==='snow'")
+ page.wait_for_function("JSON.parse(localStorage.getItem('slow-road.alpine.v2')).weather==='snow'")
  frames(34)
  shot('drive-snow')
  load()
  assert state()['weather']=='snow'
  goto('rv',km=638,leg=2,drive=True,fuel=42,weather='snow')
  g.camera('sit')
- page.wait_for_function("JSON.parse(localStorage.getItem('slow-road.alpine.v1')).weather==='rain'")
+ page.wait_for_function("JSON.parse(localStorage.getItem('slow-road.alpine.v2')).weather==='rain'")
  frames(34)
  shot('drive-sleet')
  print('Pasture pass snow, reload and downhill rain passed',flush=True)

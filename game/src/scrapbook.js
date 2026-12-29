@@ -4,6 +4,7 @@ export const sheetKey=e=>e.run+'-'+e.c
 export const photoKey=(photo,photos)=>'photo:'+(photo.id||'old-'+photos.indexOf(photo))
 const flowerNote=t=>/压了一枚|压制了|窗台上开了/.test(t)
 function craftName(note){
+ if(note.startsWith('来信'))return note.split(' · ')[1]+'的信'
  if(note.startsWith('溪边速写'))return '溪边速写'
  if(note.includes('日出'))return '清晨票根'
  if(note.startsWith('奶瓶签'))return '奶瓶签'

@@ -1,3 +1,4 @@
+import {letterArt} from './letterArt.js'
 import {inscription,sticker,fieldCard} from './fieldbook'
 import {fishArt} from './shortWalks'
 import {uniquePhotos,validCaption} from './postscript'
@@ -93,7 +94,7 @@ function volume(d,run){
   if(!crafts.length&&(record?.made||summary?.made))crafts.push(record?.made||summary.made)
   if(c===0){
    if(memories.includes('不用请假的日出'))crafts.push('不用请假的日出')
-   for(const note of memories)if(/^(奶瓶签|录下雾铃村|收到旧铜铃挂件|收到了|最后一个空瓶|在铃溪镇第\d+次出杯)/.test(note))crafts.push(note)
+   for(const note of memories)if(/^(来信|门边的搪瓷杯|收到回礼|奶瓶签|录下雾铃村|收到旧铜铃挂件|收到了|最后一个空瓶|在铃溪镇第\d+次出杯)/.test(note))crafts.push(note)
    if(record?.fish?.length===3||memories.some(t=>t.startsWith('在水车边画下三种鱼')))crafts.push('溪边速写 · 红尾鱼、银鲫和虹鳟')
   }
   const entry={c,run,shots,crafts,summary,found,log,letter,stars:current?d.stars?.[c]||0:0,
@@ -158,6 +159,7 @@ function lightbox(host,entry,start,exit){
 }
 
 function artFor(entry,item){
+ if(item.source.startsWith('来信 · '))return letterArt(item.source.startsWith('来信 · 朵央'))
  if(item.source==='不用请假的日出')return '<svg viewBox="0 0 160 110" aria-hidden="true"><rect width="160" height="110" rx="6" fill="#ffdfba"/><circle cx="113" cy="36" r="22" fill="#ff9465"/><path d="M0 74L36 27L64 52L87 17L160 82V110H0" fill="#7089a0"/><path d="M18 51L36 27L56 45L41 40L32 47L31 40ZM70 43L87 17L121 48L101 38L90 46L87 29Z" fill="#fff6e9"/><path d="M0 74Q41 61 91 83T160 66V110H0" fill="#548378"/><path d="M70 110Q113 95 90 87Q154 90 105 110" fill="#ffdfa5"/></svg>'
  if(item.source.startsWith('溪边速写'))return fishArt(1)
  return sticker(item.c??entry.c,item.i)

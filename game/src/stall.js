@@ -27,7 +27,8 @@ function glass(node,name){
 const payout=bill=>bill.grade+' 级 +'+bill.total+' 旅币'
 const breakdown=bill=>'售价 '+bill.price+' + 小费 '+bill.tip
 
-import {fareNote,shortage,meet,currentDrink} from './pasture.js'
+import {late} from './daily.js'
+import {fareNote,shortage,currentDrink} from './pasture.js'
 function receipt(node,bill){
  const row=add(node,'div','stall-receipt')
  add(row,'strong','',payout(bill))
@@ -74,10 +75,19 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
   }
   document.getElementById('btn-curtain')?.classList.toggle('active',closed)
  }
+ function remember(){
+  if(d.chapter||!active())return
+  d.ranch.orders=queue.filter(p=>!p.drink&&p.phase!=='leaving').map(p=>{
+   const {key,name,look,line,friend,local,role,ch,mirror,story,last,preference,preferenceTitle,mods,first}=p
+   return {key,name,look,line,friend,local,role,ch,mirror,story,last,preference,preferenceTitle,mods,first}
+  })
+ }
  function close(gradual=false){
   if(!active())return
   cancelDrag()
   if(working())leaveKitchen()
+  remember()
+  if(!d.chapter&&!late(d)&&!d.brew?.active)d.ranch.orders=[]
   refs.stallOpen=false
   delete refs.stallOrder
   refs.kitchen.preview(null)
@@ -103,8 +113,8 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
   audio.playSfx('clack')
   toast(served?'收摊了。这次在窗边递出 '+served+' 杯，收到 '+takings+' 旅币。':'摊子收好了，歇一会儿吧。')
  }
- function arrive(slot,invite=true){
-  const person=ticket(d,queue.map(o=>d.chapter?o.role:o.key),invite)
+ function arrive(slot,invite=true,saved){
+  const person=saved||ticket(d,queue.map(o=>d.chapter?o.role:o.key),invite)
   const {key}=person
   if(!actors.has(key))actors.set(key,visitor(person))
   const model=actors.get(key)
@@ -117,7 +127,7 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
  }
  function expand(){
   level=d.upgrades?.bar||1
-  places=capacity(d)
+  places=late(d)?queue.length:capacity(d)
   shop.setup(level,places)
   while(queue.length<places)arrive(queue.length)
   tickets()
@@ -178,6 +188,13 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
    const b=ledger(d)
    b.nextByTown[d.chapter]=(b.nextByTown[d.chapter]||0)+1
   }
+  if(late(d)){
+   release(person)
+   queue.splice(person.slot,1);queue.forEach((p,i)=>p.slot=i)
+   places=queue.length;remember()
+   if(!places)return close(true)
+   focus(waiting()||queue[0]);tickets();save();return
+  }
   person.phase='leaving';person.elapsed=0
   shop.service.select(null)
   if(focusNext)focus(waiting()||person)
@@ -191,7 +208,7 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
   // reward can land during the same sale and is not part of this shift.
   takings+=person.bill.total
   person.phase='handing';person.elapsed=0
-  event(note)
+  remember();event(note)
   if(person.beat)event(person.mirror?'给刚辞职的旅人讲了雪山、麦浪和海风':'递杯时洒了两滴，'+person.name+'把纸巾推到我手边')
   save()
   focus(person)
@@ -296,6 +313,8 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
    closing=false
    return focus(person)
   }
+  const saved=d.chapter?[]:d.ranch.orders||[]
+  if(late(d)&&!saved.length)return toast('午夜已过，明早再开摊。')
   if(!shop)shop=stand(rv)
   else rv.add(shop.root)
   refs.stallOpen=true
@@ -306,7 +325,9 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
   windows(true,false)
   refs.setCurtain?.(1)
   posture('stallLook',true)
-  expand()
+  level=d.upgrades.bar;places=saved.length||capacity(d)
+  saved.forEach((p,i)=>arrive(i,true,p))
+  expand();remember()
   shop.fold(fold,0)
   ui.hidden=false
   focus(queue[0])
@@ -410,7 +431,8 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
   shop.fold(fold,t)
   if(!resetDesk&&fold>.85)resetDesk=counterTop(rv)
   if(refs.sash)refs.sash.rotation.z=MathUtils.damp(refs.sash.rotation.z,1.47,6,dt)
-  if(!drag&&selected.phase!=='handing'&&capacity(d)>places)expand()
+  if(!late(d)&&!drag&&selected.phase!=='handing'&&capacity(d)>places){expand();remember()}
+  if(working())return
   for(const person of queue){
    person.z=MathUtils.damp(person.z,slotZ(person.slot,places),7,dt)
    if(person===selected)shop.service.root.position.z=person.z
@@ -418,12 +440,17 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
    const done=moveVisitor(person,dt,t,level)
    if(!done)continue
    if(person.phase==='leaving'){
-    arrive(person.slot,!person.mirror)
+    if(late(d)){
+     release(person);queue.splice(person.slot,1);queue.forEach((p,i)=>p.slot=i);places=queue.length
+     if(!places)return close(true)
+     focus(waiting()||queue[0]);tickets();remember();return
+    }
+    arrive(person.slot,!person.mirror);remember()
     if(selected===person)focus(waiting()||queue[person.slot])
     else tickets()
    }else if(person.phase==='coming'){
     person.phase='ready';person.elapsed=0
-    if(person.local!=null){meet(d,person.local);save()}
+    remember()
     if(selected===person){
      focus(person)
      audio.playSfx('chime')
@@ -436,5 +463,5 @@ export function stall({rv,refs,toast,audio,save,event,data:d,state,posture,brew,
    }
   }
  }
- return {open,close,update,interact,key,dragStart,dragMove,dragEnd,get away(){return queue.map(p=>p.local)},get active(){return active()}}
+ return {open,close,remember,update,interact,key,dragStart,dragMove,dragEnd,get away(){return queue.map(p=>p.local)},get active(){return active()}}
 }

@@ -38,6 +38,9 @@ function shot(x,y,z,a,b,c,fov,roll=0){
  return {pos:V(x,BASE+y,z),look:V(a,BASE+b,c),fov,roll}
 }
 const CAM_POSTURES={
+ store0:shot(.34,.53,-1.97,-.52,.48,-1.97,52),
+ store1:shot(.05,1.71,-1.45,-.94,1.78,-1.45,49),
+ store2:shot(0,.49,1.44,0,.42,2.33,51),
  kitten:shot(-.43,1.21,1.06,.88,.973,1.112,41),
  kittenBed:shot(-.31,1.45,1.75,.735,1.099,2.74,42),
  kittenFloor:shot(.26,.817,1.92,-.23,.12,1.071,49),
@@ -132,6 +135,7 @@ const sleepOverlay = document.getElementById('sleep-overlay');
 
 function canRest(){
   if(trip.intro || state.manual || state.scene!=='rv')return false
+  if(!trip.parked&&!trip.data.chapter){showToast('先安全停靠铃溪镇，再上床休息。');return false}
   if(!state.isDriving || trip.parked)return true
   showToast('房车还在行驶，请先暂停巡航或到站后再休息。')
   return false
@@ -163,7 +167,7 @@ function setCameraPosture(mode, silent = false) {
     syncDriveButton();
     $('sleep-title').textContent = '第 '+state.day+' 天 · 小憩一会儿'
     $('sleep-summary').textContent = '今天开了 '+Math.floor(state.todayKm)+' 公里。想什么时候醒来？'
-    sleepOverlay.classList.remove('hidden');
+    trip.sleepOptions();sleepOverlay.classList.remove('hidden');
     audio.playSfx('chime');
     return true
   } else {
@@ -186,7 +190,7 @@ function setCameraPosture(mode, silent = false) {
 // ==========================================================
 const actions = {
   ...Object.fromEntries(points.map((v,i)=>['point'+i,v[2]])),
-  postman:'和邮差聊聊',elder:'和老人聊聊',stall:'窗边饮品摊',brewGrinder:'手摇磨豆',brewKettle:'接水与烧水',brewCarafe:'冲泡饮品',brewCup:'倒入杯子',brewBoard:'饮品制作',
+  cook:'车内灶台',store0:'冰箱',store1:'厨房吊柜',store2:'床底储物箱',postman:'和邮差聊聊',elder:'和老人聊聊',stall:'窗边饮品摊',brewGrinder:'手摇磨豆',brewKettle:'接水与烧水',brewCarafe:'冲泡饮品',brewCup:'倒入杯子',brewBoard:'饮品制作',
   map:'路线册 · M',camera:'拍照 · P',chime:'拨动玻璃风铃',
   lamp:'开关黄铜台灯', coffee:'手冲咖啡',
   tea:'续热茶', radio:'切换电台', chair:'坐在窗边', bed:'上床休息', plant:'照料花草',succulent:'工位上的多肉',
@@ -203,7 +207,7 @@ function trigger3DInteraction(type, screenX, screenY) {
   const fxX = screenX || window.innerWidth * 0.5;
   const fxY = screenY || window.innerHeight * 0.5;
 
-  if(type.startsWith('brew')||type.startsWith('stall')||['coffee','tea','craft'].includes(type))return trip.use(type)
+  if(type==='cook'||type.startsWith('store')||type.startsWith('brew')||type.startsWith('stall')||['coffee','tea','craft'].includes(type))return trip.use(type)
   switch (type) {
     case 'map':return trip.route()
     case 'camera':return capturePolaroid()
@@ -238,6 +242,7 @@ function trigger3DInteraction(type, screenX, screenY) {
       }
       return trip.pet()
     case 'lamp':
+      if(!trip.data.daily.power)return showToast('生活电池已空，夜灯仍可用。')
       state.lampOn = !state.lampOn;
       audio.playSfx('clack');
       spawnFloatingFx(fxX, fxY, [state.lampOn ? '💡' : '🌙']);
@@ -386,6 +391,7 @@ function rest(period){
   if(canRest()&&state.camMode==='sleep')trip.rest(period)
 }
 $('btn-wake-up').onclick=()=>rest(0)
+$('btn-alarm').onclick=()=>{if(canRest()&&state.camMode==='sleep')trip.rest(0,5)}
 document.querySelectorAll('[data-period]').forEach(b=>b.onclick=()=>rest(Number(b.dataset.period)))
 $('more').onclick=()=>{
  const active=document.body.classList.toggle('expanded')
@@ -524,7 +530,7 @@ function animate(){
   r.moon.material.color.set(s.moonOn?'#ffd98e':'#574b44')
   r.fairyHalos.forEach((h,i)=>h.material.opacity=.54+.13*Math.cos(1.51*t+i*1.65))
   if(r.decors.vinyl.visible)r.vinylDisc.rotation.y+=dt*1.52
-  if(r.cat.visible)cat.update(dt,t,s,trip.data)
+  cat.update(dt,t,s,trip.data)
   s.catHappyTimer=Math.max(0,s.catHappyTimer-dt)
   if(s.catListening>0)s.catListening-=dt
   s.coffeePourTimer=Math.max(0,s.coffeePourTimer-dt)

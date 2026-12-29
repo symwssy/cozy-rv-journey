@@ -21,7 +21,7 @@ export const locals=[
 export const locationOf=(d,i)=>d.period===0&&i===2&&d.ranch.herd>=35&&d.ranch.herd<53?11:d.weather==='rain'&&i===2?10:locals[i][2+d.period]
 export const identity=i=>'铃溪镇·'+locals[i][0]
 export const fare=120
-export const supplies=()=>({beans:2,flowers:0,milk:0,cream:0,butter:0,wool:0,yarn:0,spun:0,plain:0})
+export const supplies=()=>({toast:2,egg:2,beans:2,flowers:0,milk:0,cream:0,butter:0,wool:0,yarn:0,spun:0,plain:0})
 export const fareNote=d=>'已赚 '+d.fareEarned+' / '+fare+' 旅币'+(d.fareEarned<fare?' · 还差 '+(fare-d.fareEarned):' · 旅费已足')
 export const milkMenu=['牧场热牛奶','牧场鲜奶拿铁','云顶奶盖咖啡']
 const needs={手冲咖啡:['beans'],花茶:['flowers'],牧场鲜奶拿铁:['beans','milk'],牧场热牛奶:['milk'],云顶奶盖咖啡:['beans','cream']}

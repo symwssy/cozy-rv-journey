@@ -384,7 +384,14 @@ export function displayHome(p,d,refs){
  d.slots.forEach((id,k)=>{
   if(id==null||k>=(d.build?6:3))return
   if(!pieces.has(id)){
-   if(id==='老奶瓶'){
+   if(id==='搪瓷杯'){
+     const mug=group(p)
+     disk(mug,'#faf5d8',0,.055,0,.052,.11)
+     disk(mug,'#324f69',0,.112,0,.055,.007)
+     disk(mug,'#8a8370',0,.116,0,.049,.003)
+     cord(mug,'#324f69',.007,[[0,.094,.047],[0,.083,.086],[0,.04,.086],[0,.024,.045]])
+     pieces.set(id,mug)
+    }else if(id==='老奶瓶'){
     const bottle=group(p)
     pottery(bottle,'#ecf0dc',0,0,0,[[0,0],[.043,0],[.044,.105],[.025,.134],[.024,.178],[0,.178]])
     disk(bottle,'#98543a',0,.181,0,.028,.017)

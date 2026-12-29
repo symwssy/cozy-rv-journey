@@ -72,6 +72,7 @@ export function windowShelf({data:d,state:s,menu,posture,event,updateHome,audio}
    for(const i of Object.keys(record.found).map(Number))if(!record.given.includes(i))items.push(n*6+i)
   }
   const a=chapters(d,0)?.ranch
+  if(a?.enamel)items.push('搪瓷杯')
   if(a?.stories.bottle)items.push('老奶瓶')
   if(a?.village.reward)items.push('旧铜铃挂件')
   if(a)items.push(...a.awards)

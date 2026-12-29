@@ -23,13 +23,13 @@ def serve(route):
  if path.is_file() and path.resolve().is_relative_to(dist):route.fulfill(path=path)
  else:route.fulfill(status=404)
 page.route('**/*',serve)
-def state():return page.evaluate("JSON.parse(localStorage.getItem('slow-road.alpine.v1')||'{}')")
+def state():return page.evaluate("JSON.parse(localStorage.getItem('slow-road.alpine.v2')||'{}')")
 def goto(scene='rv',**kw):
  init=dict(started=True,day=1,fuel=100,weather='clear',drive=False) if scene!='office' else {}
  # Stage data in an empty same-origin page. A previous game's pagehide
  # autosave must finish before the next independent fixture is written.
  page.goto('https://rv.local/fixture')
- page.evaluate("d=>{localStorage.setItem('slow-road.alpine.v1',JSON.stringify(d))}",init|kw)
+ page.evaluate("d=>{localStorage.setItem('slow-road.alpine.v2',JSON.stringify({saveVersion:2,generation:'fixture',...d}))}",init|kw)
  page.goto('https://rv.local/index.html')
  page.wait_for_timeout(1600)
  page.wait_for_selector('#loading-screen.fade-out',state='attached',timeout=45000)

@@ -1,3 +1,4 @@
+import {bedtime,spend} from './daily'
 import {group,PI,V} from './studio.js'
 import {workbench} from './brewRig.js'
 import {currentDrink,shortage,consume,pantry} from './pasture.js'
@@ -169,7 +170,7 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
    const item=recipeFor(data,name,brew().stages[name]),needs=needsEquipment(data,name)||shortage(data,name)
    const b=button(choices,'brew-pick','',()=>start(name))
    b.setAttribute('aria-label',name)
-   b.disabled=!!needs
+   b.disabled=!!needs||bedtime(data)&&!brew().stages[name]&&!refs.stallOrder
    b.append(sketch(name,item))
    const copy=tag(b,'span')
    tag(copy,'b','',item.title)
@@ -182,6 +183,14 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
  }
  function start(name){
   if(!Object.hasOwn(book,name)||(!brew().pending&&!brew().spill&&(needsEquipment(data,name)||shortage(data,name))))return list()
+  if(!data.chapter&&data.station&&!brew().pending&&!brew().stages[name]){
+   if(bedtime(data)&&!refs.stallOrder)return list()
+   if(!spend(data,3)){
+    leave()
+    toast('制饮需要 3 格清水，收摊后在房车日常免费接水。')
+    return
+   }
+  }
   choice=name
   message=''
   if(!brew().pending)brew().stages[name]??=freshStage(data,name)
@@ -287,7 +296,7 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
    title.textContent='这一杯做好了'
    detail.textContent=pending.cup.reason||grades[pending.cup.grade]
    b.textContent='自己慢饮'
-   if(have(choice)<3)button(aside,'brew-stock','收入保温箱',()=>resolveCup(true))
+   if(!data.chapter||have(choice)<3)button(aside,'brew-stock','收入保温箱',()=>resolveCup(true))
    else detail.textContent+=' · 保温箱已有 3 杯'
    screen.percent.style.transform='scaleX(1)'
    return
@@ -345,10 +354,12 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
     const heat=id==='heat'&&data.upgrades.coffee>=2
     const ground=id==='grind'&&data.ranch.prepared?.beans
     const milk=id==='milk'&&data.ranch.prepared?.milk
-    if(grinder||heat||ground||milk){
+    if((grinder||heat)&&data.daily.power<2)detail.textContent='电量不足 · 可手动操作，或在泊位充电。'
+    if((grinder||heat)&&data.daily.power>=2||ground||milk){
      const desired=heat?preset[choice]??Math.round((m.sweet[0]+m.sweet[1])/2):Math.round((m.sweet[0]+m.sweet[1])/2)
      button(aside,'brew-parallel',heat?'恒温 '+desired+'°C':ground?'取预备粉':milk?'取预备奶':'电磨一份',()=>{
       if(ground||milk){s.progress=fraction(m,desired);judgeReading();return}
+      if(!spend(data,0,2))return
       run(m.seconds);actionTimer.preset=Math.max(desired,level(m,s.progress));refresh()
       if(grinder){sound('grind');if(data.cat)state.catListening=3}
      })
@@ -418,7 +429,7 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
  }
  function resolveCup(store){
   const {name,cup}=brew().pending||{}
-  if(!name||store&&have(name)>=3)return
+  if(!name||data.chapter&&store&&have(name)>=3)return
   delete brew().pending
   if(store)putDrink(data,name,cup)
   else if(hot(name)){
@@ -561,6 +572,7 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   if(brew().pending)return resolveCup(false)
   if(actionTimer)return stop()
   if(brew().spill||washRequired()){
+   if(!data.chapter&&data.station&&!spend(data,1))return toast('清洗需要 1 格水，可在泊位免费补给。')
    actionTimer={clean:true,start:clock(),seconds:cleanFast()?1.65:.95,offset:0}
    sound('water');refresh();return
   }

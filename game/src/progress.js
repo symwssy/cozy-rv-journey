@@ -1,3 +1,4 @@
+import {setup} from './daily.js'
 import {fare,supplies,newRanch,settleTown,discover,milkMenu} from './pasture.js'
 import {chapterSummary,uniquePhotos} from './postscript.js'
 import {regions} from './regions.js'
@@ -106,6 +107,7 @@ export function restore(saved={}){
  }
  const pasture=chapters(d,0)
  settleTown(pasture)
+ setup(d)
  if(pasture){
   for(const [i,role] of ['shepherd','shopkeeper'].entries()){
    const key='铃溪镇·'+['朵央','绫姨'][i],old=d.stallBook?.regulars?.['铃溪镇·'+role]

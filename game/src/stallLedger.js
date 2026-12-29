@@ -1,3 +1,4 @@
+import {memory} from './friends.js'
 import {shortage,locals,identity,currentDrink,sale} from './pasture.js'
 import {regions} from './regions.js'
 import {book,recipeFor,availableDrinks,availableMods,hot,peekDrink,takeDrink,salePrice,pastureLatte} from './recipes.js'
@@ -153,7 +154,16 @@ export function sell(d,person,name){
  const gifts=bonus?2:bill.gift?1:0
  bill.quantity=gifts
  if(gifts)(d.gifts??=[]).push(...Array(gifts).fill(bill.gift))
- if(!ch)sale(d,name,bill.total)
+ if(!ch){
+  sale(d,name,bill.total)
+  if(person.local!=null)memory(d,person.local,'窗边递杯')
+  if(bill.gift){
+   const source='收到回礼 · '+person.name+' · '+bill.gift
+   if(!d.events.includes(source))d.events.push(source)
+   const origins=d.ranch.giftSources??={}
+   ;(origins[bill.gift]??=[]).push(...Array(gifts).fill(person.name))
+  }
+ }
  else d.coins=(d.coins||0)+bill.total
  d.sales=(d.sales||0)+1
  if(perfect)d.salesS=(d.salesS||0)+1

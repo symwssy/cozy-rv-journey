@@ -208,7 +208,7 @@ test('a shelf gift stays put and the cat and ribbon do not imply unrelated frien
  assert.equal(d.ranch.stories.cat,'stay')
  assert.ok(!d.cat&&!d.ranch.people[5])
  v.open(6);v.pick('和朵央','送礼物')
- assert.equal(v.has('牧场奶糖'),false)
+ v.pick('牧场奶糖','取消');assert.deepEqual(d.slots,['牧场奶糖'])
  d.gifts.push('牧场奶糖')
  v.open(6);v.pick('和朵央','送礼物','牧场奶糖')
  assert.deepEqual(d.gifts,['牧场奶糖'])
