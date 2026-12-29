@@ -16,6 +16,7 @@ import {album,journal,compose} from './pages'
 import {drinks} from './drinks'
 import {stall} from './stall'
 import {townLife} from './townLife'
+import {hiding} from './life/companion.js'
 
 const $=id=>document.getElementById(id)
 const pick=a=>a[Math.floor(Math.random()*a.length)]
@@ -165,7 +166,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   village.spawn.set(0,1.55,16);village.yaw=0;village.pitch=-.086
   story.visit('meadow');save()
  }
- function home(){focus=-1;story.visit('rv');updateHome();save()}
+ function home(){focus=-1;if(village)village.seat=null;story.visit('rv');updateHome();save()}
  const summaryIndex=()=>chapterPage(d)
  const book=(n=d.chapter)=>album(d,menu,n,sound)
  const atlas=fieldbook(context,detail,book)
@@ -341,16 +342,37 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   $('day-label').textContent='第 '+s.day+' 天'
   posture('sit',true);sync();updateHome();audio.playSfx('chime');save()
   toast('第 '+s.day+' 天　·　'+periods[p])
-  if(d.station&&p===0&&d.chapter===0)reflect(0)
+  if(p===0)sunrise()
   if(d.station&&p===2&&d.chapter===2)reflect(2)
+ }
+ function sunrise(){
+  if(d.station&&d.period===0&&d.chapter===0&&!d.ending)reflect(0)
  }
  function sound(n=d.chapter){
   if(!audio.masterEnabled){toast('声音已关闭，可回车后开启');return false}
   return audio.fieldRecording(n)
  }
  const {succulent,mug,listen,takeOff}=windowMemories(context,dialog,care,()=>use('tea'),setSound)
+ function pet(){
+  if(!d.cat||s.scene!=='rv')return
+  const shy=hiding(d)
+  posture(shy?'kittenBed':'kitten',true)
+  const feed=d.petFed===s.day
+  const choices=[['挠挠下巴',()=>{
+   s.catHappyTimer=3;audio.playSfx('purr');event('橘猫把下巴搁在了我的手心。')
+  }]]
+  if(!feed)choices.unshift(['添一小碗猫粮',()=>{
+   d.petFed=s.day
+   posture('kittenFloor',true);s.catHappyTimer=5.1;audio.playSfx('purr')
+   event('橘猫吃完饭，走过来蹭了蹭我的裤脚。')
+   toast('它吃得很慢，最后一粒也没剩下。')
+  }])
+  choices.push(['回到车厢',()=>posture('full',true)])
+  menu(d.cat,shy?'它从被角后探出小半张脸，悄悄打量着新家。':feed?'小碗已经见底。它挨着你的脚，呼噜呼噜。':'它把窗台上最暖和的一块地方留给了自己。',choices)
+ }
  function care(){
   const choices=[['工位上的多肉',succulent],['旧粗陶马克杯',mug],['旧耳机',listen]]
+  if(d.cat&&s.scene==='rv')choices.unshift(['看看'+d.cat+' · 喂食与抚摸',pet])
   if(d.found[2]||d.growth)choices.push([['播种' + region().items[2] + '','给花浇水','休息一会儿','压花做书签'][d.growth],()=>{
    if(d.growth===3){d.bookmark=true;d.growth=2;event('压了一枚' + region().items[2] + '书签')}
    else d.growth++
@@ -389,12 +411,17 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   story.visit('meadow')
  }
  function goal(i){focus=i}
- const town=townLife({...context,left,collect,go,goal,home,care,book,sound,capture,updateHome,region,showPage:i=>{
+ const town=townLife({...context,left,collect,go,goal,home,care,book,sound,capture,updateHome,region,
+  sit(){s.targetYaw=s.targetPitch=0;village.sit()},
+  feed:()=>village.feed(),
+  offer:host=>village.offer(host),
+  showPage:i=>{
    const page=d.pages.findIndex(p=>(p.run??1)===d.run&&(p.chapter??0)===i)
    if(page>=0)pageAt(page);else book()
  }})
  function interact(i=near,id){
   if(dialog.open)return
+  if(village?.seat){village.seat=null;s.targetYaw=s.targetPitch=0;return}
   if(id?.startsWith('point')){
    const target=Number(id.slice(5))
    if(!town.visible(target)||village.distance(target,player||village.spawn)>2.65&&target!==near)return toast('走近一点再调查')
@@ -464,6 +491,11 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
    if(rank<best){best=rank;near=i}
   }
   const marker=$('target')
+  if(village.seat){
+   marker.hidden=dialog.open;marker.style.left='50%';marker.textContent='E　从长椅起身'
+   $('task').textContent='树荫下歇一会儿　·　拖动环顾，按 P 拍照'
+   return
+  }
   marker.hidden=near<0||dialog.open;marker.classList.toggle('near',near>=0)
   marker.style.left='50%';marker.textContent=near>=0?'E　'+town.name(near):''
   if(focus>=0&&!town.visible(focus))focus=-1
@@ -525,6 +557,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   menu('驶离城市 · 已解锁自动驾驶','我把手从方向盘上松开了。雪线那边，天蓝得像刚洗过一样。\n\n房车会自己沿公路向前开。纸箱里的三件旧物已经安放在窗边，按 Tab 可回驾驶座。',[['到窗边坐坐',()=>posture('sit',true)],['在车里走走',()=>posture('full',true)]])
  }
  return {init,route,rest,shop,goals,manual,care,succulent,mug,listen,takeOff,walk,tick,photo,interact,atlas,book,save,event,home,outside,guide,dialog,use,endStall,
+  sunrise,pet,
   get kitchen(){return kitchen},get counter(){return counter},
   get data(){return d},get village(){return village},get parked(){return !!d.station},get selling(){return !!counter?.active},get ending(){return d.ending},get meters(){return 1000*(d.chapter*800+d.km)},get evening(){return d.period===2},get period(){return d.period},
   get intro(){return !d.cruise},get km(){return d.cruise?d.km:d.introKm},get upgrades(){return d.upgrades},

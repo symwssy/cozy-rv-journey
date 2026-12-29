@@ -516,6 +516,13 @@ export function drinks({rv,refs={},posture,toast,audio,save,event,data,state}){
   message=''
   if(screen.measure){
    run(screen.measure.seconds)
+   if(a==='grind'&&data.cat){
+    state.catListening=screen.measure.seconds+1.2
+    if(!data.heardMill){
+     data.heardMill=true
+     event('手摇磨豆机一响，橘猫就歪着脑袋听起来。')
+    }
+   }
    if(dir!=='toggle'&&id!=='click')held={id,start:clock()}
    sound(['grind','heat','press','brew','serve','soda'].includes(a)?a:'clack')
   }else{

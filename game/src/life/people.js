@@ -320,6 +320,9 @@ export function createPerson(role='shepherd',chapter=0){
   eyes.scale.y=1-.96*(.5+.5*sin(t*2.2))**117
   eyes.position.x=.0015*sin(t*2)
   mouth.scale.y=1+talk*2.29*(.5+.5*sin(t*17.1))
+  const compare=role==='shepherd'?work*Math.pow(.5+.5*sin(t*.892),8):0
+  head.rotation.x-=.49*compare
+  head.rotation.y-=.34*compare
   limbs.forEach(([leg,shin,arm,fore,tool],i)=>{
    const s=sides[i],a=stride+i*pi
    const beat=sin(4.07*t+i*1.17)
@@ -331,6 +334,11 @@ export function createPerson(role='shepherd',chapter=0){
    fore.rotation.order='YXZ'
    fore.rotation.x=-.157-(1.248+.137*beat)*work-talk*(i?.503+.26*sin(4.5*t):.226)
    fore.rotation.y=-s*(work*(.479+.121*sin(4.07*t))+talk*.27)
+   if(s<0&&compare>0){
+    arm.rotation.x-=.965*compare
+    fore.rotation.x-=.16*compare
+    fore.rotation.y+=.11*compare
+   }
    if(folded){
     arm.quaternion.slerp(folded[i].arm,rest)
     fore.quaternion.slerp(folded[i].fore,rest)

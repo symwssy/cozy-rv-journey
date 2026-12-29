@@ -3,6 +3,8 @@ import * as T from 'three'
 import {PI,V,group,pool,block,lettering,sheet,cord,bronze,paper,hide,batch} from './studio'
 import {regions,points} from './regions'
 import {buildTown} from './town'
+import {pastureTown} from './town/pasture'
+import {workshopReady} from './progress'
 import {buildCoach} from './willow'
 import {createAnimal,createPerson} from './life'
 import {daylight} from './daylight'
@@ -10,7 +12,8 @@ import {market,souvenir} from './wares'
 
 const approaches=[
  [-1.45,10.05,0,-.71],[5,-10.8,0,-.82],[16,-2,0,-.35],[-3,15.6,1.95,-.13],[6,5.2,0,-.16],[-9,-8,0,.05],
- [7.1,14.3,0,-.54],[0,16,PI,-.11],[10.45,5.24,0,-.35],[11.6,5.2,.21,-.16],[8.5,3.5,0,-.04],null,null,[-3.7,.41,1.19,-.19],[8.48,.45,0,-.376],[15.38,11.13,-1.49,.25]
+ [-2.78,13.22,PI/2,-.52],[0,16,PI,-.11],[10.45,5.24,0,-.35],[11.6,5.2,.21,-.16],[8.5,3.5,0,-.04],null,null,[-3.7,.41,1.19,-.19],[8.48,.45,0,-.376],[15.38,11.13,-1.49,.25],
+ [2.32,15.84,-.19,-.31],[3.53,9.51,-PI/2,-.23]
 ]
 // Use the same walkable cells for the villagers and for an adopted cat.
 function paths(blocked){
@@ -88,15 +91,51 @@ export async function crossing(){
  pool(vehicle,0,.014,0,5.2,12,.83)
  const obstacles=[...layout.obstacles,[-4.99,4.99,16.91,21],...[6,11].map(x=>[x-.48,x+.48,2.56,3.49])]
  const updateNooks=addNooks(district,obstacles)
- const find=paths(obstacles)
+ const pasture=pastureTown(district),permanent=obstacles.length
+ const lights=[[6,2.16,4.29],[11.23,2.16,4.27],[-4.11,1.37,13.9]].map(xyz=>{
+  const lamp=new T.PointLight('#ffca83',0,4.2,1.6)
+  lamp.position.set(...xyz);scene.add(lamp)
+  return lamp
+ })
+ let find,extensions=-1
  const cluster=group(district)
+ const parcel=group(scene)
+ block(parcel,'#b8693d',0,0,0,.201,.138,.167,.015)
+ block(parcel,'#efbe72',0,.068,0,.21,.04,.177,.008)
+ block(parcel,'#376c5e',0,.01,0,.034,.162,.181,.004)
+ block(parcel,'#376c5e',0,.01,0,.214,.163,.034,.004)
+ for(const s of [-1,1])cord(parcel,paper,.005,[[0,.09,0],[.045*s,.141,0],[.072*s,.119,0],[0,.091,.006]])
+ batch(parcel)
+ parcel.visible=false
+ let exchange
+ function handoff(camera,t,talking){
+  if(!exchange)return
+  const {from,arm,fore,hand,start}=exchange
+  const u=t-start
+  if(!talking||u>2.15){
+   parcel.visible=false;exchange=null;return
+  }
+  const blend=T.MathUtils.smoothstep(u,0,.58)*(1-T.MathUtils.smoothstep(u,1.68,2.15))
+  const pass=T.MathUtils.smoothstep(u,.12,1.1)
+  arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,-.89,blend)
+  fore.rotation.x=T.MathUtils.lerp(fore.rotation.x,-.91,blend)
+  const dest=hand.getWorldPosition(V())
+  dest.y+=.083
+  if(!from)exchange.from=camera.localToWorld(V(.085,-.166,-.54))
+  parcel.visible=true
+  parcel.position.lerpVectors(exchange.from,dest,pass)
+  parcel.position.y+=.169*Math.sin(pass*PI)
+  parcel.rotation.y=.34*pass
+  parcel.scale.setScalar(1-T.MathUtils.smoothstep(u,1.69,2))
+ }
  function actor(model,x,z,action,parent=cluster){
   parent.add(model.root);model.root.position.set(x,0,z)
   if(action)model.root.userData.action=action
   pool(model.root,0,.009,0,.98,.71,.57)
   return model
  }
- const cat=actor(createAnimal('cat','stand'),7.1,12.55,'point6')
+ const [catX,catZ]=points[6]
+ const cat=actor(createAnimal('cat','stand'),catX,catZ,'point6')
  const stable=new Map()
  let current,active,catPath=[],nextPath=0,lastTime=0
  function theme(n){
@@ -161,7 +200,15 @@ export async function crossing(){
  function present(t,pos,d,focus,talking){
   const dt=Math.min(.08,Math.max(0,t-lastTime));lastTime=t
   theme(d.ending?5:d.chapter)
-  layout.update(dt,t)
+  const count=current!==0?0:workshopReady(d)?3:2
+  if(count!==extensions){
+   extensions=count
+   obstacles.splice(permanent,Infinity,...pasture.bounds.slice(0,count))
+   find=paths(obstacles)
+   catPath=[];nextPath=0
+  }
+  layout.update(dt,t,d)
+  pasture.update(dt,t,pos,d)
   updateNooks(t,d)
   active.objects.forEach((o,i)=>o.visible=!d.ending&&d.pool.includes(i)&&!d.taken.includes(i))
   const wet=d.weather==='rain'||d.weather==='snow'
@@ -169,8 +216,11 @@ export async function crossing(){
    const v=a.root.position,dx=pos.x-v.x,dz=pos.z-v.z
    const close=Math.hypot(dx,dz)<3.12&&dz>0
    v.z=T.MathUtils.damp(v.z,wet?2.859:3.027,4,dt)
-   a.root.rotation.y=T.MathUtils.damp(a.root.rotation.y,close?Math.atan2(dx,dz)*.58:0,5,dt)
-   a.update(dt,t,close?(talking?'talk':'idle'):'work')
+   if(close&&!a.near)a.lookUpAt=t+(a===active.guest ? .58 : .32)
+   a.near=close
+   const attentive=close&&t>=a.lookUpAt
+   a.root.rotation.y=T.MathUtils.damp(a.root.rotation.y,attentive?Math.atan2(dx,dz)*.58:0,5,dt)
+   a.update(dt,t,attentive?(talking?'talk':'idle'):'work')
   }
   for(const v of active.procession){
    const loc=v.actor.root.position
@@ -200,14 +250,31 @@ export async function crossing(){
     nextPath=t+.7
     const target=focus<6&&focus>=0&&d.pool.includes(focus)&&!d.taken.includes(focus)?approaches[focus]:null
     const guide=target&&((d.cat&&d.chapter>=2)||(d.fed&&!d.cat))
-    const [x,z]=guide?[target[0]+.47,target[1]+.29]:d.cat?[pos.x+.61,pos.z+.62]:[7.1,12.55]
-    catPath=Math.hypot(v.x-x,v.z-z)>.69?find(v,x,z):[]
+    const [x,z]=guide?[target[0]+.47,target[1]+.29]:d.cat?[pos.x+.61,pos.z+.62]:[catX,catZ]
+    // The sleeping mat is inside the eave's collision box.
+    const resting=!guide&&!d.cat
+    catPath=resting?[]:Math.hypot(v.x-x,v.z-z)>.69?find(v,x,z):[]
+    if(resting){v.set(catX,.071,catZ);cat.root.rotation.y=PI/2}
+    else v.y=0
    }
    walk(cat,dt,t,catPath,2.69)
   }
  }
  const village={scene,obstacles,bounds:[-23,23,-19,21],spawn:V(0,1.55,16),yaw:0,pitch:-.08,
+  seat:null,
+  sit(){
+   this.seat={eye:V(-1.23,1.19,7.84),yaw:-2.28,pitch:-.063}
+  },
   get exterior(){return coach},
+  offer(host){
+   const r=regions[current]
+   const who=host===r?.host?active.guest:host===r?.clerk?active.shop:active.procession[host==='邮差'?0:1]?.actor
+   if(!who)return false
+   const get=key=>who.root.getObjectByName(key+'1')
+   exchange={arm:get('arm'),fore:get('fore'),hand:get('hand'),start:lastTime}
+   return true
+  },
+  feed:pasture.feed,
   distance(i,pos){
    if(i===11||i===12){
     const p=active?.procession[i-11]?.actor.root.position
@@ -217,6 +284,7 @@ export async function crossing(){
    return Math.hypot(pos.x-x,pos.z-z)
   },
   approach(i){
+   this.seat=null
    if(i===11||i===12){
     const p=active?.procession[i-11]?.actor.root.position
     if(!p)return
@@ -231,7 +299,7 @@ export async function crossing(){
    }
    const [x,z,yaw,pitch]=approaches[i]
    this.spawn.set(x,1.55,z);this.yaw=yaw;this.pitch=pitch
-   if(i===6){cat.root.position.set(7.1,0,12.55);catPath=[]}
+   if(i===6){cat.root.position.set(catX,.071,catZ);cat.root.rotation.y=PI/2;catPath=[]}
   },
   board(rvScene,d,t){
    if(district.parent!==rvScene){rvScene.add(district);district.rotation.y=PI/2;district.position.set(-19,0,0)}
@@ -240,8 +308,13 @@ export async function crossing(){
   draw(t,pos,camera,d,focus,talking){
    if(district.parent!==scene){scene.add(district);district.rotation.y=0;district.position.set(0,0,0)}
    const period=d.period??(d.station===2?2:1)
+   lights.forEach((light,i)=>{
+    const power=period===3?3.25:period===2?2.1:d.weather==='rain'?1.24:.52
+    light.intensity=T.MathUtils.damp(light.intensity,power*(i===2?.34:1),3.1-i*.4,Math.min(.1,t-lastTime))
+   })
    sky(Math.min(.1,t-lastTime),camera,d.chapter,d.weather,period===2,period)
    present(t,pos,d,focus,talking)
+   handoff(camera,t,talking)
   },
   unboard(){if(district.parent!==scene)district.removeFromParent()}
  }

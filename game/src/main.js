@@ -8,7 +8,8 @@ import {alpine} from './alpine'
 import {CozyAudio} from './audio'
 import {CozyFeaturesUI} from './features'
 import {buildCabin} from './willow'
-import {createAnimal,preloadLife} from './life'
+import {preloadLife} from './life'
+import {companion} from './life/companion'
 import {desktop} from './keepsakes'
 import {daylight,rainGlass} from './daylight'
 import {roadside} from './roadside'
@@ -37,6 +38,9 @@ function shot(x,y,z,a,b,c,fov,roll=0){
  return {pos:V(x,BASE+y,z),look:V(a,BASE+b,c),fov,roll}
 }
 const CAM_POSTURES={
+ kitten:shot(-.43,1.21,1.06,.88,.973,1.112,41),
+ kittenBed:shot(-.31,1.45,1.75,.735,1.099,2.74,42),
+ kittenFloor:shot(.26,.817,1.92,-.23,.12,1.071,49),
  plant:shot(.742,1.166,-.662,1.101,.925,-.817,40),
  mug:shot(.615,1.092,-.359,.99,.841,-.254,32),
  phones:shot(.717,1.162,.078,1.121,.825,.044,36),
@@ -224,12 +228,7 @@ function trigger3DInteraction(type, screenX, screenY) {
         showToast('🐾 车里还没有宠物哦，驻车停靠后可以邂逅并收养一只小动物！');
         break;
       }
-      state.catHappyTimer = 2.6;
-      audio.playSfx('purr');
-      spawnFloatingFx(fxX, fxY, ['💛', '🐾', '✨']);
-      trip.event('摸了摸车上打盹的小橘猫')
-      showToast('它翻了个身，脑袋在掌心里蹭了蹭。')
-      break;
+      return trip.pet()
     case 'lamp':
       state.lampOn = !state.lampOn;
       audio.playSfx('clack');
@@ -248,6 +247,7 @@ function trigger3DInteraction(type, screenX, screenY) {
       document.getElementById('btn-curtain').classList.toggle('active', state.curtainsClosed);
       audio.playSfx('clack');
       showToast(state.curtainsClosed ? '拉上了窗帘。' : '窗帘拉开了，光又落到桌上。');
+      if(!state.curtainsClosed)trip.sunrise()
       break;
     case 'plant':return trip.care()
     case 'succulent':return trip.succulent()
@@ -513,8 +513,9 @@ function animate(){
   r.moon.material.color.set(s.moonOn?'#ffd98e':'#574b44')
   r.fairyHalos.forEach((h,i)=>h.material.opacity=.54+.13*Math.cos(1.51*t+i*1.65))
   if(r.decors.vinyl.visible)r.vinylDisc.rotation.y+=dt*1.52
-  if(r.cat.visible)cat.update(dt,t,s.catHappyTimer>0?'talk':'idle')
+  if(r.cat.visible)cat.update(dt,t,s,trip.data)
   s.catHappyTimer=Math.max(0,s.catHappyTimer-dt)
+  if(s.catListening>0)s.catListening-=dt
   s.coffeePourTimer=Math.max(0,s.coffeePourTimer-dt)
   if(s.watering>0){
    const previous=s.watering
@@ -534,10 +535,8 @@ async function start(){
  const [cabin]=await Promise.all([buildCabin(rvGroup,glass),preloadLife()])
  Object.assign(rvRefs,cabin)
  desktopMotion=desktop(rvGroup)
- cat=createAnimal('cat','sleep')
+ cat=companion(rvGroup)
  rvRefs.cat=cat.root;cat.root.visible=false
- cat.root.position.set(.899,.755,1.104);cat.root.rotation.y=-PI/2;cat.root.userData.action='cat'
- rvGroup.add(cat.root)
  roadMotion=roadside(road)
  updateDrive=driver({worldScene,road,rv:rvGroup,keys,trip,state,audio,sync:syncDriveButton})
  fill.style.width='73%'

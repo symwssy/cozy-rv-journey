@@ -13,8 +13,8 @@ const palette=[
  ['#c9dba8','#466e53','#896548','#658f4a','#f1d576'],
  ['#dadfb8','#6a7877','#a65c44','#91a765','#ffc496']
 ]
-const pinOffset=[[-48,5],[42,-9],[42,-13],[-48,-1],[-47,-3],[-59,-35],[47,13],[76,20],[7,58],[56,-11],[-72,-41],null,null,[-48,-10],[0,-48],[27,14]]
-const compact=['长椅','工具棚','花院','站棚','手作摊','溪桥','动物角','房车','留言簿','杂货铺','家门','邮差','老人','水车','寄信桌','果园']
+const pinOffset=[[-48,5],[42,-9],[42,-13],[-48,12],[-47,-3],[-59,-35],[-52,-13],[76,20],[7,58],[56,-11],[-72,-41],null,null,[-48,-10],[0,-48],[43,13],[44,10],[44,10]]
+const compact=['长椅','工具棚','花院','站棚','手作摊','溪桥','橘猫','房车','留言簿','杂货铺','家门','邮差','老人','水车','寄信桌','果园','工匠','牧栏']
 function el(parent,tag,cls,value){
  const node=document.createElement(tag)
  if(cls)node.className=cls
@@ -22,7 +22,7 @@ function el(parent,tag,cls,value){
  parent.append(node)
  return node
 }
-function villageArt(c,ending,showCat){
+function villageArt(c,ending,showCat,artisan){
  const [grass,roof,awning,green,flower]=palette[ending?5:c]||palette[0]
  const use=(name,x,y,s=1,angle=0)=>`<use href="#wm-${name}" transform="translate(${x} ${y}) rotate(${angle}) scale(${s})"/>`
  const range=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('')
@@ -145,7 +145,22 @@ function villageArt(c,ending,showCat){
  <rect x="-19" y="-8" width="38" height="18" rx="2" fill="#c7884d" stroke="#774429" stroke-width="2"/>
  <path stroke="#89542a" stroke-width="2.1" d="M-19 -1H19M-19 4H19M-15 10v4M15 10v4"/>
  </g>
- <g transform="translate(521 453)">
+ <g transform="translate(672 421)">
+ ${range(3,i=>`<g transform="translate(${i*29-33} ${i%2?-8:2})">
+ <path d="M0 3v-24" stroke="#865633" stroke-width="6"/>
+ <circle cy="-21" r="19" fill="${i%2?'#63864b':'#89a255'}" stroke="#596d39" stroke-width="2"/>
+ ${range(5,j=>`<circle cx="${12*Math.cos(j*2.4)}" cy="${-20+11*Math.sin(j*2.4)}" r="4" fill="${c===0?'#d23e2a':'#f6a136'}" stroke="#923e20"/>`)}
+ </g>`)}
+ <path d="M-23 0H13V15H-23Z" fill="#c08a4d" stroke="#865633" stroke-width="2"/>
+ </g>
+ ${c===0&&!ending?`<g transform="translate(520 408)" stroke="#96623a" stroke-width="2.5">
+ <path d="M-32 4V-26H45V4Z" fill="#a9b765"/>
+ <path d="M-32 -21H45M-32 -10H45M-14 -27V5M27 -27V5"/>
+ <ellipse cx="-13" cy="-7" rx="16" ry="11" fill="#fff3d7"/>
+ <circle cx="-23" cy="-10" r="8" fill="#b47e50"/><circle cx="-26" cy="-12" r="1" stroke="#41352b"/>
+ </g>`:''}
+ ${artisan?'<path d="M459 466v13m-11-14h22v-16h-22Z" fill="#457766" stroke="#754831" stroke-width="3"/>':''}
+ <g transform="translate(353 455)">
  <path d="M-25 -17H25V4H-25Z" stroke="#80502b" stroke-width="2" fill="#ba814a"/>
  <path d="M-29 -17L-20 -30H20L29 -17Z" fill="${roof}" stroke="#724f35" stroke-width="2"/>
  <g opacity="${showCat?1:0}"><path d="M-11 -14L-10 1Q0 9 10 1L11 -14L4 -8H-4Z" fill="#ffc15b" stroke="#93562d" stroke-width="1.7"/>
@@ -179,7 +194,7 @@ export function walkingMap(host,{data,player,near,focus,go,name,visible}){
  const c=data.chapter??0,region=regions[c]||regions[0]
  const root=el(host,'div','wm-area')
  const art=el(root,'div','wm-town')
- art.innerHTML=villageArt(c,data.ending,visible(6))
+ art.innerHTML=villageArt(c,data.ending,visible(6),visible(16))
  const info=el(root,'nav','wm-index')
  info.setAttribute('aria-label','步行地点')
  const head=el(info,'div','wm-head')

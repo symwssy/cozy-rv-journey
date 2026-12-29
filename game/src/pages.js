@@ -1,4 +1,5 @@
 import {inscription,sticker,fieldCard} from './fieldbook'
+import {fishArt} from './shortWalks'
 import {payload,validCaption} from './postscript'
 import {photoStore} from './photos'
 import {regions,icons,numerals} from './regions.js'
@@ -85,6 +86,10 @@ function volume(d,run){
   const letter=c===4&&(record?.posted||summary?.letter)
   const crafts=memories.filter(t=>/(亲手做了|代做了|压了一枚|压制了)/.test(t)&&!/出杯|递给/.test(t))
   if(!crafts.length&&(record?.made||summary?.made))crafts.push(record?.made||summary.made)
+  if(c===0){
+   if(memories.includes('不用请假的日出'))crafts.push('不用请假的日出')
+   if(record?.fish?.length===3||memories.some(t=>t.startsWith('在水车边画下三种鱼')))crafts.push('溪边速写 · 红尾鱼、银鲫和虹鳟')
+  }
   entries.push({c,run,shots,crafts,summary,found,lead,log,letter,stars:current?d.stars?.[c]||0:0})
  }
  return entries
@@ -287,7 +292,10 @@ function cabinet(parent,sound,download){
    if(!crafts.length)empty('在镇上留下的手作会收在这里。')
    for(const note of crafts){
     const panel=el(content,'article','rb-craft')
-    panel.innerHTML=sticker(c,4)
+    if(note==='不用请假的日出'){
+     panel.innerHTML='<svg viewBox="0 0 160 110" aria-hidden="true"><rect width="160" height="110" rx="6" fill="#ffdfba"/><circle cx="113" cy="36" r="22" fill="#ff9465"/><path d="M0 74L36 27L64 52L87 17L160 82V110H0" fill="#7089a0"/><path d="M18 51L36 27L56 45L41 40L32 47L31 40ZM70 43L87 17L121 48L101 38L90 46L87 29Z" fill="#fff6e9"/><path d="M0 74Q41 61 91 83T160 66V110H0" fill="#548378"/><path d="M70 110Q113 95 90 87Q154 90 105 110" fill="#ffdfa5"/></svg>'
+    }else if(note.startsWith('溪边速写'))panel.innerHTML=[0,1,2].map(fishArt).join('')
+    else panel.innerHTML=sticker(c,4)
     el(panel,'p','',note)
    }
   }else if(tab===2){

@@ -3,6 +3,8 @@ import {workshop} from './workshop'
 import {book as drinks,takeDrink,peekDrink,recipeFor,learnRecipe,townRecipes} from './recipes'
 import {stories} from './neighbourStories'
 import {shortWalks} from './shortWalks'
+import {sticker} from './fieldbook'
+import {workshopReady} from './progress'
 
 const days=[
  ['羊群过了桥，草坡上会留下许多小小的月牙。','最老的那只羊，听见门闩的声音就会自己回去。','灰毛的羊不爱跟队伍走，倒爱跟着橘猫。'],
@@ -41,6 +43,8 @@ export function townLife(ctx){
  function visible(i){
   if(d.ending)return i===7||i===10
   if(i===10)return false
+  if(i===16)return d.chapter===0&&workshopReady(d)
+  if(i===17)return d.chapter===0
   return i!==6||(!d.cat&&d.chapter===0)
  }
  function name(i){
@@ -52,7 +56,7 @@ export function townLife(ctx){
  }
  function hint(){
   const i=left()[0]
-  if(i==null)return menu('镇上的故事',story().clerk,[['再聊两句',clerk]])
+  if(i==null)return menu('镇上的故事',d.chapter===0?'每年第一只小羊出生，桥边就会多挂一只铜铃。春天风大，隔着两条街都听得见。':story().clerk,[['再聊两句',clerk]])
   d.hint=Math.min(3,(d.hint||0)+1)
   if(d.hint>=2)goal(i)
   menu('打听线索',clues[i]+(d.hint>1?'\n'+name(i)+' 已在步行图上标出。':''),
@@ -68,7 +72,9 @@ export function townLife(ctx){
    event('把'+item+'送给了'+host);updateHome()
    audio.playSfx('chime')
    const line=host===region().host?story().gift:host===region().clerk?'瞧我，还攥着找零的零钱。今天柜台后头也有人送礼物了。':host==='邮差'?'我平常尽给别人送东西，今天也轮到我收一份了。':'你再来的时候，长椅靠树那一边，给你留着。'
-   menu(host+'收下了'+item,'“'+line+'”',[['接着聊',back]])
+   menu(host+'收下了'+item,'“'+line+'”',[['接着聊',back]],el=>{
+    if(d.chapter===0&&ctx.offer?.(host))el.dataset.keepsake='gift'
+   })
   }
   for(const [key,n] of Object.entries(d.drinks))if(n>0){
    const title=recipeFor(d,key,peekDrink(d,key))?.title||key
@@ -163,7 +169,7 @@ export function townLife(ctx){
   const again=recallsCraft&&!(d.made&&d.maker==='player')?
    (d.chapter===0?'又见面了。那只总落在最后的羊，今天跑到队伍最前面去了。':'又来啦。今天的网刚收上来，船还拴在岸边。'):r.again
   let line=days[d.chapter][0]
-  if(intro)line=recent||r.line
+  if(intro)line=recent&&d.chapter===0?recent+'还没好好介绍自己吧？我叫朵央。'+r.line:recent||r.line
   else if(d.project)line='上回没做完的东西，还在原来那儿。'
   else if(returning)line=recent+again
   else if(d.storyBeat===2)line='那件小事，要是顺路再去就好。'
@@ -194,6 +200,22 @@ export function townLife(ctx){
   menu(r.clerk+'的杂货铺','“'+line+'”'+recipe+(vouchers()?'\n当地兑换券 · '+vouchers()+' 张':''),choices)
  }
  function letters(){
+  if(d.chapter===0&&selected(4)){
+   const title=region().items[4]
+   return menu('驿站留言簿','朵央留了一张'+title+'。点卡片翻到背面，看看她写了什么。',[
+    ['取走'+title,()=>collect(4,'留言簿拾得')]
+   ],el=>{
+    const card=document.createElement('button')
+    card.className='weaver-card'
+    card.setAttribute('aria-label','翻看织纹样卡背面')
+    card.innerHTML='<span>'+sticker(0,4)+'格桑花与雪线</span><span>编错了一行，就让它变成一条小路。<br>留给下一位过桥的人。<br>—— 朵央</span>'
+    card.onclick=()=>{
+     const back=card.classList.toggle('turned')
+     card.setAttribute('aria-label','翻看织纹样卡'+(back?'正面':'背面'))
+    }
+    el.append(card)
+   })
+  }
   menu('驿站留言簿',selected(4)?'“留一份'+region().items[4]+'给路过的旅人。”\n—— '+region().host:'这一页夹着一片干叶。背面有铅笔写的小字。\n“'+days[d.chapter][2]+'”',
    selected(4)?[['取走'+region().items[4],()=>collect(4,'留言簿拾得')]]:[['打听线索',hint]])
  }
@@ -210,14 +232,19 @@ export function townLife(ctx){
  }
  function elder(){
   const r=region()
+  const hearts=d.friendship?.[local('老人')]||0
   const opts=[['坐一会儿听故事',()=>{event('听老人说起'+r.town+'的往事');menu(r.town+'的往事','“'+story().elder+'”',[['去溪桥看看',()=>goal(5)],['再聊两句',elder]])}],['一起拍张照片',()=>capture()],['赠送',()=>give('老人',elder)]]
+  if(hearts&&d.chapter===0)opts.push(['听一段桥边的往事',()=>{
+   event('老人说起了铃溪的第一架水车')
+   menu('桥边的旧照片',hearts>=2?'“照片最右边挽着裤腿的那个就是我。水车装好的那天，整个镇子的孩子都跑来帮忙。也没帮上什么，倒是把鞋全弄湿了。”':'“桥边那架水车还没装好的时候，我每天都去数轮子上多了几根木条。下回给你看看老照片。”',[['再聊两句',elder]])
+  }])
   const welcome=greeting('老人')||(d.weather==='rain'?'这张报纸里，夹着一张老照片。':days[d.chapter][0])
   menu(name(12),'“'+welcome+'”',opts)
  }
  function cat(){
   if(d.cat)return care()
-  const line=d.visit>1?'棚下一只胖乎乎的橘猫翻了个身。水碟洗得干干净净，镇上的人一直照顾着它。':'干草堆里探出一个湿漉漉的小脑袋。水碟边还放着一小包猫粮。'
-  menu('棚下的橘猫',d.fed?'它舔了舔爪子，尾巴轻轻绕过我的鞋边。\n我刚丢了工作，真的能照顾好它吗？它靠近了一点，呼噜声从鞋尖一路传了上来。':line,d.fed?[['带它回车',()=>{d.cat='橘子';event('收养了橘猫');updateHome();goal(-1);care()}],...(left().length?[['跟上它',()=>goal(left()[0])]]:[]),['让它留在镇上',()=>{d.fed=false;toast('店主换了干草垫，它窝进去，安心地伸了个懒腰。')}]]:[['给它一点食物',()=>{d.fed=true;event('喂过棚下的猫');cat()}]])
+  const line=d.visit>1?'棚下一只胖乎乎的橘猫翻了个身。水碟洗得干干净净，镇上的人一直照顾着它。':(d.weather==='rain'?'雨水顺着檐角往下滴，一只小橘猫缩在干草里，耳尖还沾着水。':'棚下的干草晒得松松软软，两只橘色的耳朵从里面探出来。')+'水碟边还放着一小包猫粮。'
+  menu('棚下的橘猫',d.fed?'它舔了舔爪子，尾巴轻轻绕过我的鞋边。\n我刚丢了工作，真的能照顾好它吗？它靠近了一点，呼噜声从鞋尖一路传了上来。':line,d.fed?[['带它回车',()=>{d.cat='橘子';d.petDay=d.day;event('收养了橘猫');updateHome();goal(-1);care()}],...(left().length?[['跟上它',()=>goal(left()[0])]]:[]),['让它留在镇上',()=>{d.fed=false;toast('店主换了干草垫，它窝进去，安心地伸了个懒腰。')}]]:[['给它一点食物',()=>{d.fed=true;event('喂过棚下的猫');cat()}]])
  }
  function doorstep(){
   const items=['开花的小多肉',...d.purchases,...d.gifts,...d.goods.map(i=>regions[0].goods[i]),...d.orchardFruits||[]]
@@ -237,6 +264,10 @@ export function townLife(ctx){
   menu('推开家门','旧门槛磨浅了一块。想带哪一件东西进门？',[...new Set(items)].map(item=>[item,()=>knock(item)]).concat([['空手回家',()=>knock()]]))
  }
  function interact(i){
+  if(i===16)return ctx.shop.builder()
+  if(i===17)return menu('铃溪牧栏',d.made?'领头羊抬起下巴，脖子上的织带从毛里露出一角。':'小羊把鼻子伸出木栏。一旁的奶牛不紧不慢地嚼着草。',[
+   ['递一把嫩草',()=>{ctx.feed();event('在铃溪牧栏给小羊喂了一把草');audio.playSfx('chime');toast('掌心痒痒的，草叶只剩下一小截。')}],
+   ['拍下牛羊',capture],['去朵央的摊位',()=>go(4)]])
   const fn={4:shop,6:cat,7:ctx.home,8:letters,9:clerk,10:doorstep,11:mail,12:elder,13:bank,14:mailDesk,15:harvest}[i]
   if(fn)return fn()
   const r=region(),item=r.items[i],choices=[]
@@ -245,7 +276,7 @@ export function townLife(ctx){
    if(i===5)capture()
    collect(i,name(i))
   }])
-  if(i===0)choices.push(['在树下歇一会儿',()=>{event('坐在树下看了一会儿行人');toast('晚点再走也没关系。')}])
+  if(i===0)choices.push(['在树下歇一会儿',()=>{ctx.sit();event('坐在树下看了一会儿行人');toast('晚点再走也没关系。')}])
   if(i===1)choices.push(['帮忙整理工具',()=>{
    if(!d.toolsSorted){d.toolsSorted=true;d.gifts.push('一捆细麻绳');event('帮忙收拾了工具棚，得到一捆细麻绳')}
    toast('绳子挂好了，工具箱也合上了。');report()

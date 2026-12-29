@@ -25,7 +25,7 @@ export async function buildTown(scene){
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const rr=(a,b)=>a+(b-a)*rand()
  const pick=arr=>arr[Math.floor(rand()*arr.length)]
- const type={}
+ const type={},lanterns=[]
  // Replace the base pigment while preserving Blender's baked per-vertex brush variations.
  const pigments={tile:'#c56e43',plaster:'#e6cf9b',stone:'#c0ac91',canvas:'#507553'}
  const targets=[
@@ -53,7 +53,11 @@ export async function buildTown(scene){
    }
    colors.needsUpdate=true
   }
-  if(m.name==='light'){m.emissive.set(0xffa643);m.emissiveIntensity=.61}
+  if(m.name==='light'){
+   o.material=m.clone()
+   o.material.emissive.set(0xffa643);o.material.emissiveIntensity=0
+   lanterns.push(o.material)
+  }
   if(o.name.startsWith('Waterwheel'))wheel.attach(o)
  }
  const mesh=(geo,mat,x=0,y=0,z=0)=>{
@@ -284,7 +288,7 @@ export async function buildTown(scene){
  }
  for(const s of [-1,1])solid(5.2+s*3.1,-11.737,.18,.18)
  solid(5.6,-12.109,4.07,.441)
- // A guarded floor area keeps the camera outside the low eave, facing the cat.
+ // A guarded floor area keeps the camera outside the low hay shed.
  solid(7.1,12.312,3.386,1.664)
  const gaugeCanvas=document.createElement('canvas')
  gaugeCanvas.width=512;gaugeCanvas.height=176
@@ -323,15 +327,41 @@ export async function buildTown(scene){
   obj.receiveShadow=mat!==leafCard&&geo!==grass&&geo!==straw
   scene.add(obj)
  }
+ const dry=new Map()
  function setTheme(index){
   const colors=greens[index]||greens[0]
   leafCard.color.set(colors[1])
   const rgb=targets[index]||targets[0]
   ;[type.tile,type.plaster,type.stone,type.canvas].forEach((mat,i)=>mat?.color.set(rgb[i]))
+  for(const mat of [type.tile,type.stone,type.canvas])dry.set(mat,mat.color.clone())
   turf.color.set(colors[0]);leaves.color.set(colors[1])
  }
  setTheme(0)
- return {obstacles,setTheme,update(dt,t){
+ // Use the painted street itself as a mask. The wet seams should catch
+ // more sky towards the horizon, while the grass stays matte.
+ const film={value:0},glint={value:0}
+ turf.onBeforeCompile=shader=>{
+  shader.uniforms.laneWet=film
+  shader.uniforms.lampGlow=glint
+  shader.fragmentShader='uniform float laneWet;uniform float lampGlow;\n'+shader.fragmentShader.replace(
+   '#include <opaque_fragment>',`
+    vec3 albedo=diffuseColor.rgb;
+    float road=smoothstep(-.025,.08,albedo.r-albedo.g)*smoothstep(.07,.31,albedo.r);
+    float sky=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
+    float seams=1.-smoothstep(.22,.48,albedo.r);
+    vec3 reflection=mix(vec3(.17,.218,.26),vec3(.07,.055,.033),lampGlow);
+    outgoingLight=mix(outgoingLight*(1.-.18*laneWet*road),reflection,laneWet*road*(.01+.19*sky+.068*seams));
+    #include <opaque_fragment>`)
+ }
+ return {obstacles,setTheme,update(dt,t,d){
+  film.value=T.MathUtils.damp(film.value,d.weather==='rain'?1:0,2.5,dt)
+  const dusk=[.23,0,.72,1][d.period]??0
+  glint.value=T.MathUtils.damp(glint.value,dusk,2.9,dt)
+  lanterns.forEach((m,i)=>m.emissiveIntensity=1.16*T.MathUtils.smoothstep(glint.value,.04+i*.021,.69+i*.026))
+  for(const [mat,base] of dry){
+   mat.color.copy(base).multiplyScalar(1-film.value*(mat===type.stone?.17:.34))
+   mat.roughness=.92-film.value*(mat===type.canvas?.11:.63)
+  }
   wheel.rotation.x+=dt*.313
   waterMat.uniforms.clock.value=t
   breeze.value=t

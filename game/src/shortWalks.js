@@ -32,7 +32,7 @@ function node(parent,tag,style,text){
  return n
 }
 
-function fishArt(i){
+export function fishArt(i){
  const [fin,skin]=[['#ac5041','#f4af65'],['#cd9142','#e8d099'],['#387277','#8ad5c1']][i]
  return `<svg viewBox="0 0 120 58" aria-hidden="true">
  <path d="M34 28L5 9Q12 29 4 48L34 34M37 29Q51 1 67 6L75 19M44 35Q60 53 73 49L62 35Z" fill="${fin}"/>
@@ -90,7 +90,10 @@ export function shortWalks({data:d,region,menu,event,go,audio,capture,home,save}
      if(!d.fish.includes(i)){
       d.fish.push(i);seen()
       event('在水车旁认出了'+fish)
-      if(d.fish.length===3)audio.playSfx('chime')
+      if(d.fish.length===3){
+       audio.playSfx('chime')
+       if(d.chapter===0)event('在水车边画下三种鱼的尾巴，红尾鱼、银鲫和'+local[2][0]+'。银鲫游得最慢。')
+      }
       if(d.fish.length===1)report()
      }
      description(i)

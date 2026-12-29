@@ -1,4 +1,5 @@
 import {regions} from './regions'
+import {workshopReady} from './progress'
 import {group,block,disk,egg,cord,sheet,lettering,bronze,PI,light,batch} from './studio'
 import {flowers} from './keepsakes'
 import {finishes} from './willow/finishes'
@@ -80,12 +81,13 @@ export function catalog({data:d,menu,event,toast,audio,save,updateHome,reflect})
   })
  }
  function open(){
-  const artisan=reached()>0||d.build>0
+  const artisan=workshopReady(d)
   menu('改造目录',title()+'\n咖啡机 '+d.upgrades.coffee+' 级　·　延伸吧台 '+d.upgrades.bar+' 级'+(artisan?'　·　硬装 '+d.build+' / 3':''),[
    ['设备升级',tools],['涂料与软装',decorate],...(artisan?[['请工匠改装',builder]]:[]),
    ['制饮难度 · '+(d.relaxed?'轻松慢享':'标准'),()=>{d.relaxed=!d.relaxed;save();open()}]
   ])
  }
+ open.builder=builder
  return open
 }
 

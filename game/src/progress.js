@@ -10,6 +10,9 @@ export const chapters=(d,i)=>d.chapter===i?d:d.archives[i]
 export const chapterPage=(d,i=d.chapter)=>d.pages.findIndex(p=>(p.chapter??0)===i&&(p.run??1)===d.run)
 // Chapter five starts at S4. The last change belongs to binding its page.
 const afterChapter=[2,3,4,4,5]
+// Let first-time visitors finish their first stop before opening the workshop.
+export const workshopReady=d=>d.build>0||d.chapter>0||d.returnTrip?.chapter>0||
+ (d.mood>=2&&(d.station===2||d.visit>1))
 export const quietPass=(d,n=0)=>n===0&&!!d.pages[chapterPage(d,n)]?.quiet
 export const routeOpen=(d,n=d.chapter)=>d.stars[n]>0||quietPass(d,n)
 export const quietAvailable=d=>d.chapter===0&&d.cruise&&d.station===2&&d.km>=800&&!d.returnTrip&&!routeOpen(d)

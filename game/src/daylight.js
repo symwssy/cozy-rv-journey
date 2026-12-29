@@ -56,7 +56,7 @@ export function daylight(scene,town=false){
    scene.background.set(night?'#20304c':dawn?'#febcaa':wet?'#556882':evening?'#bc9594':snow?'#bbc7dd':'#69ace3')
    horizon.value.copy(scene.background)
    skyMat.map=map;skyMat.needsUpdate=true
-   skyMat.color.set(night?(city?'#aeaac3':'#39436d'):dawn?'#ffd8cf':evening?'#ffc495':'#ffffff')
+   skyMat.color.set(night?(city?'#aeaac3':'#39436d'):dawn?'#ffd8cf':evening?'#ffc495':wet&&town?'#92a9bc':'#ffffff')
    sun.intensity=night?.38:dawn?1.76:wet?.42:evening?1.86:town?2.25:2.52
    sun.color.set(night?'#a3baff':dawn?'#ffb488':evening?'#ffbf72':snow?'#e6f5ff':'#fff1ce')
    hemisphere.intensity=(town?1.8:1.42)*(wet?.7:evening?.88:1)

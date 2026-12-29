@@ -6,7 +6,6 @@ import verify_game as app
 from verify_game import (browser, choose, click, errors, frames, goto, page, press,
                          pw, shot, state)
 
-app.dist = app.root / "game" / "dist-town"
 towns = ["铃溪镇", "穗仓镇", "潮汐镇", "风信镇", "木溪镇"]
 hosts = ["朵央", "周伯", "阿海", "弥生", "林师傅"]
 asks = ["最亮的线", "一直住", "出海吗", "剪剩的", "这么小"]
@@ -188,6 +187,7 @@ def run():
 
 
 if __name__ == "__main__":
+    app.dist = app.root / "game" / "dist-town"
     try:
         run()
     except Exception:

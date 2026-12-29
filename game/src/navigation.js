@@ -25,7 +25,7 @@ export function navigation({canvas,camera,state,postures,story,features,actions,
   function moveCamera(dt,t,bob){
     const place=story.place, walking=!!place||state.camMode==='full'
     const pose=postures[state.camMode]
-    if(place)base.set(place.pitch,place.yaw,0,'YXZ')
+    if(place)base.set(place.seat?.pitch??place.pitch,place.seat?.yaw??place.yaw,0,'YXZ')
     else{
       const d=pose.look.clone().sub(pose.pos)
       base.set(Math.atan2(d.y,Math.hypot(d.x,d.z)),Math.atan2(-d.x,-d.z),pose.roll,'YXZ')
@@ -40,6 +40,7 @@ export function navigation({canvas,camera,state,postures,story,features,actions,
     const x=+keys.has('KeyD')-keys.has('KeyA'),z=+keys.has('KeyS')-keys.has('KeyW')
     const moving=walking&&(x||z)&&!story.modal()&&!features.activePanel
     if(moving){
+      if(place?.seat){place.seat=null;state.targetYaw=state.targetPitch=0;return}
       const {bounds:[xmin,xmax,zmin,zmax],obstacles}=place||cabin
       const delta=V(x,0,z).normalize().applyAxisAngle(V(0,1,0),base.y).multiplyScalar((place?(keys.has("ShiftLeft")?4.6:2.56):1.34)*dt)
       const allowed=(x,z)=>!obstacles.some(([l,r,b,f])=>x>l&&x<r&&z>b&&z<f)
@@ -49,10 +50,10 @@ export function navigation({canvas,camera,state,postures,story,features,actions,
       if(allowed(walker.x,nz))walker.z=nz
       phase+=dt*10
     }
-    const pos=(walking?walker:pose.pos).clone()
+    const pos=(place?.seat?.eye||(walking?walker:pose.pos)).clone()
     pos.y+=bob+(moving?Math.sin(phase)*.018:0)
-    camera.position.lerp(pos,1-Math.exp(-dt*(walking?15:atBench()?12:6)))
-    camera.quaternion.slerp(targetRotation,1-Math.exp(-dt*13))
+    camera.position.lerp(pos,1-Math.exp(-dt*(place?.seat?5:walking?15:atBench()?12:6)))
+    camera.quaternion.slerp(targetRotation,1-Math.exp(-dt*(place?.seat?5:13)))
     camera.fov=damp(camera.fov,T.MathUtils.clamp((place?64:pose.fov)+state.targetFovOffset,19,88),7)
     // Keep the object in the unobscured portion of a close-up, on phones too.
     const inspect=trip.dialog.open&&trip.dialog.dataset.keepsake
