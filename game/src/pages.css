@@ -1,5 +1,3 @@
-﻿/* A desk-top two-page view. The volume is read-only and does not share the
-   photo editing or inventory controls of the old panels. */
 #trail:has(.rb-reader) {
   width:min(1160px,95vw,144vh);
   max-width:98vw;
@@ -183,11 +181,7 @@
   background:#fff;
 }
 #trail .rb-reader button.rb-photo:disabled{opacity:1}
-#trail .rb-leaf>.rb-photo.rb-main{
-  flex:1;
-  margin:.9em .63em .9em .28em;
-  max-height:68%;
-}
+
 #trail .rb-main::before{
   content:"";position:absolute;
   width:32%;height:9%;
@@ -233,9 +227,9 @@
 }
 #trail .rb-post i{font:700 .87em Georgia,serif;border-block:1px solid;padding:.12em .35em}
 #trail .rb-post span{font-size:.75em}
-#trail .rb-entries{flex:1;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#b69663aa transparent}
+
 #trail .rb-reader p{margin:0;overflow-wrap:anywhere;white-space:pre-line}
-#trail .rb-event,#trail .rb-item{
+#trail .rb-event{
   display:grid;gap:.68em;align-items:start;grid-template-columns:auto 1fr;
   font:1.06em/1.6 var(--rb-serif);
   padding:.64em 0 .65em;
@@ -250,40 +244,11 @@
   margin-top:.18em;
 }
 #trail .rb-event>span.rb-person{color:#9b452c;background:#be70451f}
-#trail .rb-item>i{
-  font:1.92em/1.2 var(--rb-serif);font-style:normal;color:var(--rb-ink);
-  display:grid;place-items:center;
-  transform:rotate(-6deg);width:1.4em;border:1px dashed #9a7b47;
-  border-radius:.22em;
-}
-#trail .rb-item b{font-size:1.08em;color:var(--rb-ink)}
-#trail .rb-item p{font-size:.92em;color:#755c43}
 #trail .rb-reader p.rb-body,#trail .rb-reader p.rb-empty{
   font:1.125em/2.05 var(--rb-serif);
   background:repeating-linear-gradient(transparent 0 calc(2.05em - 1px),#b195633f calc(2.05em - 1px) 2.05em);
 }
-#trail .rb-reader p.rb-note{color:#745638;font-size:.89em;margin-top:1.42em;line-height:1.95}
-#trail .rb-tags{margin-top:1em;display:flex;flex-wrap:wrap;gap:.48em}
-#trail .rb-tags span{font:1em var(--rb-serif);color:var(--rb-ink);padding:.3em .58em;border:1px dashed #a1895b96;border-radius:.3em}
 #trail .rb-bottom{font-size:.86em;padding-top:.6em;min-height:2.3em;flex:none;align-items:end}
-#trail .rb-sprig{position:absolute;right:2.6%;bottom:1.3%;width:24%;pointer-events:none;mix-blend-mode:multiply}
-#trail .rb-sprig svg{width:100%;height:auto;display:block}
-#trail .rb-gallery{
-  min-height:0;
-  flex:1;
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  grid-template-rows:57% 41%;
-  align-content:space-between;
-  gap:.38em;
-  padding:.74em .67em 1em;
-}
-#trail .rb-entries:has(.rb-gallery>.rb-photo){display:flex}
-#trail .rb-gallery:not(:has(.rb-photo)){display:none}
-#trail .rb-gallery .rb-main{grid-column:1/-1}
-#trail .rb-gallery .rb-main:only-child{grid-row:1/-1}
-#trail .rb-gallery .rb-photo:not(.rb-main){padding:.31em;transform:rotate(2.1deg)}
-#trail .rb-gallery .rb-photo:not(.rb-main) .rb-caption{font-size:.68em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #trail .rb-controls{
   display:flex;gap:.9em;align-items:center;
   padding:.73em .35em 0;
@@ -301,11 +266,6 @@
   background:#874632
 }
 #trail .rb-page-no{font:italic 1em Georgia,serif;text-shadow:0 1px 3px #392b1e}
-#trail .rb-sections{margin-left:auto;display:flex;gap:.17em;background:#1c3026c2;padding:.2em;border-radius:2em}
-#trail .rb-reader .rb-section{font-size:.85em;padding:.24em .89em;border-radius:1.4em;color:#faefd7}
-#trail .rb-reader .rb-section[aria-current=page],#trail .rb-reader .rb-section:hover{
-  color:#384635;background:#fbf1da;
-}
 #trail .rb-viewer{
   position:absolute;inset:0;z-index:12;
   background:#15231ef7;border-radius:.7em;
@@ -323,7 +283,6 @@
   #trail .rb-spine{display:none}
   #trail .rb-head{gap:.75em;padding-right:4.3em}
   #trail .rb-reader .rb-controls{flex-wrap:wrap;justify-content:center;gap:.4em}
-  #trail .rb-sections{margin:0}
   #trail .rb-title{font-size:1.05em}
   #trail .rb-lightbar{gap:.4em;flex-wrap:wrap}
   #trail .rb-viewer .rb-lightbar button{padding:.4em .69em}
@@ -342,4 +301,102 @@
 #trail .rb-reader:focus{outline:none}
 #trail .rb-reader .rb-main:focus-visible{outline-offset:2px}
 #trail .rb-reader .rb-post{z-index:2}
-
+/* The writing area and both collage surfaces are disjoint. */
+#trail .rb-board{position:relative;flex:1;min-height:0;isolation:isolate}
+#trail .rb-right .rb-board{flex:0 0 32%}
+#trail .rb-right .rb-writing{min-height:0;flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#bf9958aa transparent}
+#trail .rb-reader .rb-writing .rb-heading{font-size:1.57em;margin:.36em 0 .44em;line-height:1.4}
+#trail .rb-reader .rb-writing .rb-body{
+ font:1.07em/1.94 var(--rb-serif);letter-spacing:.044em;
+ background:repeating-linear-gradient(transparent 0 calc(1.94em - 1px),#aa926644 calc(1.94em - 1px) 1.94em)
+}
+#trail .rb-board .rb-art{position:absolute;inset:4% 1%;margin:0}
+#trail .rb-dateline{display:flex;flex-direction:column;justify-content:center;height:100%;padding-left:23%;color:var(--rb-ink);gap:.51em}
+#trail .rb-dateline i{font:600 1em var(--rb-serif);letter-spacing:.17em}
+#trail .rb-dateline span{font:.78em Georgia,var(--rb-serif);letter-spacing:.17em}
+#trail .rb-board .rb-sprig{position:absolute;left:-7%;top:9%;width:31%;mix-blend-mode:multiply;transform:rotate(-27deg)}
+#trail .rb-sprig svg{width:100%;height:auto}
+#trail .rb-board .rb-post{right:2%;top:50%;bottom:auto;transform:translateY(-50%) rotate(-14deg)}
+#trail .rb-route,#trail .rb-bottom{flex:none;justify-content:space-between;align-items:center;min-height:1.8em}
+#trail .rb-route{margin-top:.68em}
+#trail .rb-bottom{font-size:.79em;letter-spacing:.04em;border-top:1px solid #ac824f45}
+#trail .rb-stars{font-style:normal;color:#bf7d2c;letter-spacing:.18em}
+#trail .rb-reader .rb-piece{
+ position:absolute;display:flex;flex-direction:column;align-items:center;gap:1px;
+ padding:.16em;border-radius:7px;user-select:none;background:transparent;touch-action:manipulation
+}
+#trail .rb-piece .rb-cutout{flex:1;width:100%;min-height:0;display:block}
+#trail .rb-piece svg{display:block;width:100%;height:100%;filter:drop-shadow(1px 2px 0 #fff) drop-shadow(0 2px 2px #64482936)}
+#trail .rb-piece .rb-label{
+ display:block;max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;
+ font:600 .79em/1.42 var(--rb-serif);border-radius:3px;color:#59452b;padding:0 .44em;background:#efe0b7ba
+}
+#trail .rb-reader .rb-piece.rb-print{
+ border-radius:0;padding:.4em .4em .8em;background:#fffdf8;box-shadow:1px 3px 8px #6b411d44
+}
+#trail .rb-print img{width:100%;height:100%;object-fit:cover;min-height:0;pointer-events:none}
+#trail .rb-print::after{
+ content:"";position:absolute;top:-.32em;left:36%;width:28%;height:.9em;transform:rotate(-2deg);
+ background:repeating-linear-gradient(55deg,#d4aa666b 0 3px,#e7c57854 3px 7px),#e8cf88a6
+}
+#trail .rb-reader .rb-piece:hover{filter:brightness(1.04)}
+#trail .rb-cabinet button.rb-craft{width:100%;flex-direction:column;padding:.5em;border-bottom:1px dashed #99794877}
+#trail .rb-reader .rb-listed{font-size:.81em;color:var(--rb-ink);padding:1em .1em;white-space:nowrap}
+#trail .rb-cabinet .rb-snapshots{grid-auto-rows:minmax(6.5em,auto);padding:.28em}
+#trail .rb-missing{font-size:.74em;color:#8c6232}
+#trail .rb-reader .rb-turn.rb-edit{margin-left:auto;background:#fbebc8;color:#384d39;font-weight:600;padding-inline:1.86em}
+#trail .rb-reader .rb-turn.rb-edit:hover{background:#fff9ed;color:#734933}
+#trail .rb-reader.rb-editing .rb-board{
+ background:radial-gradient(#ac7d3233 1px,transparent 1.25px) 4px 4px / 13px 13px;
+ outline:1px dashed #8c693d62;border-radius:6px
+}
+#trail .rb-target{display:grid;place-items:center;height:100%;color:#96734c;font:1.15em var(--rb-serif);pointer-events:none}
+#trail .rb-reader .rb-draggable{position:relative;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+#trail .rb-reader .rb-piece.rb-draggable{position:absolute}
+#trail .rb-reader .rb-ghost{
+ position:fixed;pointer-events:none;opacity:.93;z-index:90;transform:translate(-50%,-50%)!important;
+ display:flex;flex-direction:column;align-items:center;background:#fffae9;color:var(--rb-ink);
+ border-radius:.35em;padding:.24em;box-shadow:0 6px 12px #35251043;overflow:hidden
+}
+#trail .rb-reader .rb-ghost svg{width:90%;min-height:0;flex:1}
+#trail .rb-reader .rb-moving{opacity:.3}
+#trail .rb-reader .rb-piece[aria-pressed=true]{outline:2px dashed var(--rb-ink);outline-offset:1px;background-color:#ffffff44}
+#trail .rb-reader .rb-used{position:relative;opacity:.75}
+#trail .rb-reader .rb-used::after{
+ content:"已贴";position:absolute;right:.19em;top:.21em;background:var(--rb-ink);color:#fff;
+ padding:.2em .38em;font-size:11px;line-height:1.2;border-radius:.3em
+}
+#trail .rb-cabinet .rb-download .rb-generate{background:var(--rb-ink);color:#fff5dd;font-size:.99em;letter-spacing:.09em;padding:.78em 0}
+#trail .rb-cabinet .rb-download .rb-generate:hover{background:#975431}
+#trail .rb-reader .rb-tabs[inert]{opacity:.72}
+#trail .rb-editing .rb-controls{gap:.43em;flex-wrap:wrap}
+#trail .rb-editing .rb-controls .rb-turn{padding:.46em .89em;font-size:.84em}
+#trail .rb-editing .rb-clear{margin-left:auto}
+#trail .rb-status{padding:0 .58em;text-shadow:0 1px 4px #192619;font-size:.89em;font-weight:600}
+#trail .rb-cab-body .rb-event{text-align:left;font-size:.9em}
+#trail .rb-reader .rb-cab-body .rb-craft{position:relative}
+#trail:has(.rb-editing) .choices{display:none}
+#trail .rb-editing{touch-action:pan-y}
+@media(max-width:980px),(max-height:600px){
+ #trail .rb-dateline{font-size:.82em}
+ #trail .rb-board .rb-post{font-size:.68em}
+ #trail .rb-reader .rb-writing .rb-body{font-size:1em}
+ #trail .rb-editing .rb-controls .rb-turn{padding:.38em .7em}
+}
+@media(max-width:740px),(max-aspect-ratio:1/1){
+ #trail .rb-layout{scrollbar-width:thin}
+ #trail .rb-reader .rb-controls .rb-turn{padding:.46em .8em}
+ #trail .rb-reader .rb-controls .rb-edit{margin-left:.3em}
+ #trail .rb-reader .rb-controls .rb-clear{margin-left:0}
+ #trail .rb-reader .rb-cabinet{height:340px}
+ #trail .rb-editing .rb-controls{gap:.32em}
+ #trail .rb-reader .rb-status{font-size:.82em}
+ #trail .rb-editing .rb-layout{max-height:64dvh}
+ #trail .rb-reader .rb-head{padding-left:.5em}
+ #trail .rb-reader .rb-snapshots{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-height:530px){
+ #trail .rb-reader .rb-controls{gap:.34em;padding-top:.56em}
+ #trail .rb-head{height:2.7em}
+ #trail .rb-reader .rb-layout{max-height:65dvh}
+}

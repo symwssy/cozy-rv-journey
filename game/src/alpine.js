@@ -3,7 +3,7 @@ import {windowShelf} from './windowShelf'
 import {hudAccess} from './firstHud'
 import {showMilestone} from './milestone'
 import {fieldbook,inscription} from './fieldbook'
-import {chapterSummary} from './postscript'
+import {chapterSummary,uniquePhotos} from './postscript'
 import {newLeg,restore,requirements,progress,reward,met,periods,hydrated,quietAvailable,leaveQuietly,routeOpen,quietPass,souvenirs,seals,chapterPage,snapshot,enterChapter,bloomPots} from './progress'
 import {catalog,furnishings} from './outfit'
 import {walkingMap} from './walkingMap'
@@ -13,7 +13,7 @@ import {group} from './studio'
 import {crossing} from './crossing'
 import {regions,numerals,points,icons} from './regions'
 import {displayHome} from './keepsakes'
-import {album,journal,compose} from './pages'
+import {album,journal} from './pages'
 import {drinks} from './drinks'
 import {stall} from './stall'
 import {townLife} from './townLife'
@@ -61,10 +61,8 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  }
  function save(){
   if(resetting||!d.started||s.scene==='office')return
-  const before=d.pages.length,stars=d.stars[0]
+  const stars=d.stars[0]
   const notices=progress(d)
-  const fresh=d.pages[before]
-  if(fresh&&!fresh.quiet)compose(fresh,save)
   if(notices.length){
    if(!stars&&d.stars[0])showMilestone(notices,quietPass(d))
    else toast(notices.join('　·　'))
@@ -169,9 +167,9 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  }
  function home(){focus=-1;if(village)village.seat=null;story.visit('rv');updateHome();save()}
  const summaryIndex=()=>chapterPage(d)
- const book=(n=d.chapter)=>album(d,menu,n,sound)
+ const book=(n=d.chapter)=>album(d,menu,n,sound,save)
  const atlas=fieldbook(context,detail,book)
- const pageAt=i=>journal(d,i,menu,sound)
+ const pageAt=i=>journal(d,i,menu,sound,save)
  function depart(){
   endStall()
   if(s.fuel<100)return
@@ -181,9 +179,8 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
  function finish(){
   if(summaryIndex()>=0)return pageAt(summaryIndex())
   if(!met(requirements(d)[0].slice(0,-1)))return goals()
-  const photoCount=d.photos.filter(p=>(p.run??1)===d.run&&(p.chapter??0)===d.chapter).length
-  d.pages.push({...chapterSummary(d),photoCount,made:d.made,maker:d.maker})
-  save();pageAt(d.pages.length-1);compose(d.pages.at(-1),save)
+  d.pages.push({...chapterSummary(d),made:d.made,maker:d.maker})
+  save();pageAt(d.pages.length-1)
  }
  function changeChapter(n,mode='advance'){
   endStall()
@@ -512,7 +509,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   $('progress').max=800
   s.chapter=d.chapter
   if(!d.started)return story.visit('office')
-  $('journal-count').textContent=d.photos.length
+  $('journal-count').textContent=uniquePhotos(d.photos).length
   s.fuel=d.fuel;s.day=d.day;s.weather=d.weather||'clear';weather()
   $('day-label').textContent='第 '+s.day+' 天'
   s.isDriving=!d.station&&d.drive
@@ -527,7 +524,7 @@ export function alpine({state:s,features:f,refs,rv,audio,sync,weather,toast,capt
   d.photos.push(record)
   photoStore(id,url).then(()=>{delete record.url}).catch(()=>toast('照片未能写入相册，请检查本机储存空间'))
   event('在'+(s.scene==='meadow'?region().town:'车窗边')+'拍了照片')
-  $('journal-count').textContent=d.photos.length;save()
+  $('journal-count').textContent=uniquePhotos(d.photos).length;save()
  }
  function manual(enable=true){
   if(d.station)return route()

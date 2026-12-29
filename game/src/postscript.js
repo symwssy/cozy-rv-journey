@@ -4,11 +4,22 @@ import {regions} from './regions.js'
 const byHand=t=>t.includes('的摊上亲手做了')||t.includes('亲手做了手编织带')
 const ribbon=t=>byHand(t)&&t.includes('手编织带')
 
+// Keep the original array intact. Older chapter summaries refer to its indexes.
+export function uniquePhotos(photos){
+ const seen=new Set()
+ return photos.filter(p=>{
+  const key=p.id||(p.url?.startsWith('data:image/')?p.url:p)
+  if(seen.has(key))return false
+  seen.add(key)
+  return true
+ })
+}
+
 // Keep a complete, immutable local page even with no network or provider.
 export function chapterSummary(d){
  const c=d.chapter,r=regions[c]
  const events=d.events.filter(t=>!t.includes('离开了写字楼'))
- const shots=d.photos.filter(p=>(p.run??1)===d.run&&(p.chapter??0)===c)
+ const shots=uniquePhotos(d.photos.filter(p=>(p.run??1)===d.run&&(p.chapter??0)===c))
  const sentences=[
   ['驶过雨夜的高架，我把车停在铃溪镇。','明天醒来，想再看一眼窗外的雪山。'],
   ['穗仓镇外的麦子黄了。','原来一杯饮料洒出几滴，天也没有塌下来。'],
@@ -46,12 +57,13 @@ export function payload(page){
  const myActions=actions.map(t=>t.slice(0,100))
  return {chapter,photoCount,placedItems,myActions,moodStage:'S'+(page.mood??1)}
 }
-export function validCaption(result,actions){
+export function validCaption(result,actions,placed=[]){
  const {title,body,refs}=result
  if(typeof title!=='string'||title.length<4||title.length>12||typeof body!=='string'||body.length<40||body.length>110)return false
  if(!Array.isArray(refs)||!refs.length||!refs.every(i=>Number.isInteger(i)&&actions[i]))return false
  // A provider may omit a keepsake. In that case keep the faithful local page.
  if(actions.some(ribbon)&&(!refs.some(i=>ribbon(actions[i]))||!body.includes('织带')||/代做|朵央(替我|帮我)?织/.test(body)))return false
+ if(placed.length&&!placed.some(item=>body.includes(item.name)))return false
  // Reject an inverted transaction. The travellers only receive drinks at this window.
  if(/(递给我|卖给我|为我冲|给我做|给我端|请我喝|给我倒).{0,12}(咖啡|茶|汽水|果汁|拿铁|摩卡|饮料)/.test(body))return false
  if(/(橘猫|小猫)/.test(body)&&!actions.some(t=>/猫/.test(t)))return false

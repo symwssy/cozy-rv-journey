@@ -36,8 +36,8 @@ def drive():
  assert state()['cruise'] and len(state()['photos'])==1
  press('Tab');page.wait_for_selector('#drive-panel');shot('drive-country')
  press('Tab');page.wait_for_selector('#arrive')
- press('j');choose('照片')
- page.wait_for_function("()=>document.querySelector('.rb-gallery img')?.naturalWidth>0")
+ press('j');choose('风景相册')
+ page.wait_for_function("()=>document.querySelector('.rb-snapshots img')?.naturalWidth>0")
  assert not page.locator('#trail input,#trail textarea,#trail [contenteditable]').count()
  shot('drive-book')
  press('Escape')

@@ -1,4 +1,4 @@
-import {chapterSummary} from './postscript.js'
+import {chapterSummary,uniquePhotos} from './postscript.js'
 import {regions} from './regions.js'
 import {learnRecipe,learnRecipes,mastered,hot} from './recipes.js'
 
@@ -43,7 +43,7 @@ function updatePasturePage(d){
  if(!page?.automatic||page.quiet)return
  if(page.made!==d.made||page.maker!==d.maker||
     Object.keys(page.found??{}).length!==Object.keys(d.found).length||
-    page.photoCount!==d.photos.filter(p=>(p.run??1)===d.run&&(p.chapter??0)===0).length){
+    page.photoCount!==uniquePhotos(d.photos.filter(p=>(p.run??1)===d.run&&(p.chapter??0)===0)).length){
   d.pages[index]=pasturePage(d,false,page.distance)
  }
 }

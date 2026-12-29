@@ -2,7 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
-import {chapterSummary,payload,validCaption} from './game/src/postscript.js'
+import {chapterSummary,payload,uniquePhotos,validCaption} from './game/src/postscript.js'
+import {canPlace,captionSource,fitPiece,layoutPieces,localCaption,materials,restorePieces,sheetKey} from './game/src/scrapbook.js'
 import {enterChapter,progress,restore,snapshot,quietAvailable,leaveQuietly,routeOpen,bloomPots} from './game/src/progress.js'
 import {regions} from './game/src/regions.js'
 import {availableDrinks,mastered} from './game/src/recipes.js'
@@ -18,6 +19,28 @@ loader.deregister()
 
 const page=chapter=>({chapter,run:1})
 const reload=d=>restore(structuredClone(d))
+test('a photo and its tape appear once per spread and never enter a caption as image bytes',()=>{
+ const photos=[{id:'one',url:'data:image/jpeg;base64,abcd',place:'铃溪镇'},{id:'one'}, {id:'two',place:'路上'}]
+ const entry={c:0,run:1,shots:uniquePhotos(photos),crafts:[],log:[],found:[{name:'白纹石',i:0},{name:'羊群过坡',i:3}]}
+ assert.equal(entry.shots.length,2)
+ assert.equal(uniquePhotos([{url:photos[0].url},{url:photos[0].url}]).length,1)
+ entry.items=materials(entry,photos)
+ const saved={pieces:['photo:one','photo:one','item:3','item:3','item:2','photo:missing'].map(id=>({id,angle:25,side:0}))}
+ const pieces=restorePieces(entry,saved)
+ assert.deepEqual(pieces.map(p=>p.id),['photo:one','item:3'])
+ const src=captionSource(entry,pieces)
+ assert.equal(src.photoCount,1)
+ assert.ok(!/白纹石|abcd|路上/.test(JSON.stringify(src)))
+ assert.match(localCaption(entry,src).body,/铃溪镇.*羊群过坡/)
+ assert.notEqual(sheetKey(entry),sheetKey({...entry,run:2}))
+ assert.notEqual(sheetKey(entry),sheetKey({...entry,c:1}))
+ assert.ok(canPlace(entry,pieces,'photo:two',0))
+ for(const piece of layoutPieces(entry,pieces))for(const ratio of [.66,1,3.7]){
+  const p=fitPiece({...piece,x:0,y:1},ratio),a=p.angle*Math.PI/180
+  assert.ok((p.w*Math.cos(a)+p.h*Math.sin(a)/ratio)/2<=p.x+1e-8)
+  assert.ok((p.h*Math.cos(a)+p.w*Math.sin(a)*ratio)/2<=1-p.y+1e-8)
+ }
+})
 test('legacy furnishings and flowers survive upgrades, travel and repeated restores',()=>{
  const saved={worn:{ornament:2,cloth:3},growth:2,started:true}
  const d=reload(restore(saved))
